@@ -1,0 +1,13 @@
+{
+  "name": "degoog-tubehaus",
+  "description": "A degoog search engine for TubeHaus.",
+  "author": "Lur1fa",
+  "engines": [
+    {
+      "path": "engines/tubehaus-videos",
+      "name": "TubeHaus Videos",
+      "description": "Use a TubeHaus instance to search for YouTube Videos in degoog and return them as TubeHaus links, YouTube links or both.",
+      "version": "1.0.0"
+    }
+  ]
+}
