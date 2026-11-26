@@ -8,7 +8,7 @@
       "path": "engines/tubehaus-videos",
       "name": "TubeHaus Videos",
       "description": "Use a TubeHaus instance to search for YouTube Videos in degoog and return them as TubeHaus links, YouTube links or both.",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ]
 }
