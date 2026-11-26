@@ -2,6 +2,7 @@
   "name": "degoog-tubehaus",
   "description": "A degoog search engine for TubeHaus.",
   "author": "Lur1fa",
+  "repo-image": "https://raw.githubusercontent.com/Lur1fa/degoog-tubehaus/main/assets/tubehaus.svg",
   "engines": [
     {
       "path": "engines/tubehaus-videos",

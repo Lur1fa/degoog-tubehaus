@@ -2,7 +2,7 @@
 
 > **Attention:** Requires a [TubeHaus](https://github.com/biolend83/tubehaus) instance (version 1.6 or newer).
 
-Use your TubeHaus instance to search for YouTube videos in degoog and return them as TubeHau links, YouTube links or both.
+Use your TubeHaus instance to search for YouTube videos in degoog and return them as TubeHaus links, YouTube links or both.
 
 TubeHaus answers in the Invidious API format, so this engine uses its `/api/v1/search` endpoint. TubeHaus doesn't serve Invidious' classic HTML pages, which is why the Invidious engine (it reads the HTML search page) doesn't work with it.
 
