@@ -8,7 +8,7 @@
       "path": "engines/tubehaus-videos",
       "name": "TubeHaus Videos",
       "description": "Use a TubeHaus instance to search for YouTube videos, channels and playlists in degoog, or show trending videos and a channel's latest uploads, as TubeHaus links, YouTube links or both.",
-      "version": "1.2.1"
+      "version": "1.3.0"
     }
   ],
   "plugins": [
@@ -16,7 +16,7 @@
       "path": "plugins/tubehaus-commands",
       "name": "TubeHaus Commands",
       "description": "Deprecated: use TubeHaus Videos' !th is:trending and !th channel:@handle. !tubehaus: trending videos, or a channel's latest uploads, from a TubeHaus instance.",
-      "version": "1.0.2"
+      "version": "1.0.3"
     }
   ],
   "autocomplete": [
@@ -24,7 +24,7 @@
       "path": "autocomplete/tubehaus-suggestions",
       "name": "TubeHaus Suggestions",
       "description": "YouTube's search suggestions in degoog's search box, asked through a TubeHaus instance.",
-      "version": "1.0.2"
+      "version": "1.1.0"
     }
   ]
 }
