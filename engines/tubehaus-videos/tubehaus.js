@@ -144,7 +144,7 @@ const videoThumbnail = (targets, videoId) =>
     ? `${targets.pictures}/vi/${videoId}/mqdefault.jpg`
     : `https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`;
 
-// A channel's picture is the one address taken from the answer: only YouTube's picture hosts, over https
+// A channel's picture is the one address taken from the answer
 const channelPicture = (targets, thumbnails) => {
   const list = Array.isArray(thumbnails) ? thumbnails : [];
   const pick = list.find((t) => t?.width === 176) ?? list[list.length - 1];
@@ -170,7 +170,7 @@ export const formatDuration = (totalSeconds) => {
     : `${m}:${String(s).padStart(2, "0")}`;
 };
 
-// Upload day for videos from the last week only: TubeHaus works it out from YouTube's "3 days ago"
+// Upload day for videos from the last week only
 export const recentDay = (published, now = Date.now()) => {
   const secs = Number(published);
   if (!Number.isFinite(secs) || secs <= 0) return undefined;
