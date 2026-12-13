@@ -16,7 +16,7 @@
       "path": "plugins/tubehaus-commands",
       "name": "TubeHaus Commands",
       "description": "!tubehaus: trending videos, or a channel's latest uploads, from a TubeHaus instance.",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ],
   "autocomplete": [
@@ -24,7 +24,7 @@
       "path": "autocomplete/tubehaus-suggestions",
       "name": "TubeHaus Suggestions",
       "description": "YouTube's search suggestions in degoog's search box, asked through a TubeHaus instance.",
-      "version": "1.0.0"
+      "version": "1.0.1"
     }
   ]
 }
