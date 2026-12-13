@@ -69,6 +69,43 @@ describe("filter words", () => {
   });
 });
 
+// Lists instead of a search: what the TubeHaus Commands bang command showed
+const list = async (query, routes, { context = {}, page = 1, settings = {} } = {}) => {
+  const th = fakeTubeHaus(routes);
+  const results = await engineWith(settings).executeSearch(query, page, undefined, { fetch: th.fetch, ...context });
+  return { results, calls: th.calls };
+};
+
+describe("trending", () => {
+  test("is:trending shows TubeHaus' trending list instead of searching", async () => {
+    const { results, calls } = await list("is:trending", { "/api/v1/trending": [video()] }, { context: { lang: "de", region: "at" } });
+    expect(calls.map((c) => c.path)).toEqual(["/api/v1/trending"]);
+    expect(Object.fromEntries(calls[0].params)).toEqual({ hl: "de", region: "AT" });
+    expect(results.map((r) => r.url)).toEqual(["https://tube.example.com/watch?v=dQw4w9WgXcQ"]);
+  });
+
+  test("trending:music for one kind; an unknown kind stays search text", async () => {
+    const music = await list("trending:music", { "/api/v1/trending": [] });
+    expect(music.calls[0].params.get("type")).toBe("music");
+    const films = await list("trending:films", { "/api/v1/search": [] });
+    expect(films.calls.map((c) => c.path)).toEqual(["/api/v1/search"]);
+    expect(films.calls[0].params.get("q")).toBe("trending:films");
+  });
+
+  test("other words and filters don't change it; yt: / th: still choose the links", async () => {
+    const { results, calls } = await list("yt: is:trending cats length:long", { "/api/v1/trending": [video()] });
+    expect(calls.map((c) => c.path)).toEqual(["/api/v1/trending"]);
+    expect(calls[0].params.has("duration")).toBe(false);
+    expect(results.map((r) => r.url)).toEqual(["https://www.youtube.com/watch?v=dQw4w9WgXcQ"]);
+  });
+
+  test("is one page: page 2 asks for nothing", async () => {
+    const { results, calls } = await list("is:trending", { "/api/v1/trending": [video()] }, { page: 2 });
+    expect(results).toEqual([]);
+    expect(calls).toHaveLength(0);
+  });
+});
+
 describe("result kinds", () => {
   test("channels and playlists are asked for by default and can be turned off", async () => {
     expect((await search({}, "cats", [])).params.get("type")).toBe("all");

@@ -34,17 +34,24 @@ const FILTER_WORDS = {
 };
 const FILTER_WORD_RE = /^([a-z]+):(.+)$/;
 const LINK_MODES = { "yt:": "youtube", "th:": "tubehaus" };
+const TRENDING_KINDS = new Set(["music", "gaming", "news", "movies", "sports"]);
 
 // Splits the filter words and the yt: / th: prefixes off a query; unknown words stay in the search text
+// list: a list to show instead of searching (is:trending, trending:music)
 export const parseQuery = (query) => {
   const words = text(query).trim().split(/\s+/).filter(Boolean);
   const search = {};
   const features = new Set();
   const rest = [];
   let mode = null;
+  let list = null;
 
   const addWord = (word) => {
     const [, key, value] = FILTER_WORD_RE.exec(word.toLowerCase()) ?? [];
+    if ((key === "is" && value === "trending") || (key === "trending" && TRENDING_KINDS.has(value))) {
+      list ??= { trending: key === "trending" ? value : "" };
+      return;
+    }
     const option = lookup(lookup(FILTER_WORDS, key) ?? {}, value);
     if (!option) {
       rest.push(word);
@@ -71,7 +78,7 @@ export const parseQuery = (query) => {
   });
 
   if (features.size) search.features = [...features].join(",");
-  return { text: rest.join(" "), mode, search };
+  return { text: rest.join(" "), mode, search, ...(list && { list }) };
 };
 
 export const type = "videos";
@@ -119,10 +126,46 @@ export default class TubeHausEngine {
     return context?.engineError?.(status, message, { httpStatus, engine: this.name }) ?? new Error(message);
   }
 
+  // A TubeHaus API answer, null if there's none
+  async get(context, path, params) {
+    const hl = languageCode(context?.lang);
+    if (hl) params.set("hl", hl);
+    if (typeof context?.region === "string" && /^[a-z]{2}$/i.test(context.region)) {
+      params.set("region", context.region.toUpperCase());
+    }
+
+    const response = await tubehausGet(this, path, params, {
+      fetch: context?.fetch ?? fetch,
+      acceptLanguage: context?.buildAcceptLanguage?.() || "en-US,en;q=0.9",
+      fail: (message, httpStatus) => this.fail(context, message, httpStatus),
+      showTarget: false,
+    });
+
+    context?.sentinel?.(response, this.name);
+    if (!response.ok) return null;
+    return readJson(response, this.name, (message, httpStatus) => this.fail(context, message, httpStatus, "parse_error"));
+  }
+
+  format(items, mode, context) {
+    return toResults(items, {
+      mode: mode || this.results,
+      targets: linkTargets(this),
+      sign: context?.signProxyUrl,
+      hideShorts: this.hideShorts,
+      name: this.name,
+    });
+  }
+
+  async list(list, context) {
+    return this.get(context, "/api/v1/trending", new URLSearchParams(list.trending ? { type: list.trending } : {}));
+  }
+
   async executeSearch(query, page = 1, timeFilter, context) {
     if (!this.instanceUrl) return [];
 
-    const { text: searchText, mode, search } = parseQuery(query);
+    const { text: searchText, mode, search, list } = parseQuery(query);
+    // A list has one page
+    if (list) return page > 1 ? [] : this.format(await this.list(list, context), mode, context);
     if (!searchText) return [];
 
     const params = new URLSearchParams({
@@ -137,30 +180,6 @@ export default class TubeHausEngine {
     const date = lookup(TIME_RANGE_MAP, timeFilter);
     if (date) params.set("date", date);
 
-    const hl = languageCode(context?.lang);
-    if (hl) params.set("hl", hl);
-
-    if (typeof context?.region === "string" && /^[a-z]{2}$/i.test(context.region)) {
-      params.set("region", context.region.toUpperCase());
-    }
-
-    const response = await tubehausGet(this, "/api/v1/search", params, {
-      fetch: context?.fetch ?? fetch,
-      acceptLanguage: context?.buildAcceptLanguage?.() || "en-US,en;q=0.9",
-      fail: (message, httpStatus) => this.fail(context, message, httpStatus),
-      showTarget: false,
-    });
-
-    context?.sentinel?.(response, this.name);
-    if (!response.ok) return [];
-
-    const items = await readJson(response, this.name, (message, httpStatus) => this.fail(context, message, httpStatus, "parse_error"));
-    return toResults(items, {
-      mode: mode || this.results,
-      targets: linkTargets(this),
-      sign: context?.signProxyUrl,
-      hideShorts: this.hideShorts,
-      name: this.name,
-    });
+    return this.format(await this.get(context, "/api/v1/search", params), mode, context);
   }
 }
