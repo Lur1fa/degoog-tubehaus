@@ -1,8 +1,15 @@
 # degoog-tubehaus
 
-An unofficial [degoog](https://github.com/degoog-org/degoog) engine for [TubeHaus](https://github.com/biolend83/tubehaus), a self-hosted YouTube client.
+Unofficial [degoog](https://github.com/degoog-org/degoog) extensions for [TubeHaus](https://github.com/biolend83/tubehaus), a self-hosted YouTube client:
 
-**Install:** in degoog, open **Settings > Store > Add repository**, enter `https://github.com/Lur1fa/degoog-tubehaus` and install **TubeHaus Videos**. Setup: [engine README](engines/tubehaus-videos/README.md).
+- **TubeHaus Videos** (engine): search videos, channels and playlists, with search filters like `length:long` or `is:4k`. [README](engines/tubehaus-videos/README.md)
+- **TubeHaus Commands** (bang command): `!tubehaus` for trending videos, `!tubehaus @handle` for a channel's latest uploads. [README](plugins/tubehaus-commands/README.md)
+- **TubeHaus Suggestions** (autocomplete): YouTube's search suggestions in degoog's search box. [README](autocomplete/tubehaus-suggestions/README.md)
+
+**Install:** in degoog, open **Settings > Store > Add repository**, enter `https://github.com/Lur1fa/degoog-tubehaus` and install the ones you want. Each one asks for your TubeHaus address in its own settings. The engine's README explains the setup.
+
+## Development
+degoog installs each extension folder on its own, so code they share lives in `lib/tubehaus.js` and each folder keeps a copy. After changing it, run `scripts/sync-lib.sh`. Tests run with [Bun](https://bun.sh): `bun test`.
 
 ## License
 - The repository icon (`assets/home-search.svg`) is `home-search` from [Tabler Icons](https://tabler.io/icons), licensed under [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE).

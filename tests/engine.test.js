@@ -1,0 +1,189 @@
+import { describe, expect, test } from "bun:test";
+import Engine, { parseQuery } from "../engines/tubehaus-videos/index.js";
+import { channel, fakeTubeHaus, playlist, video } from "./helpers.js";
+
+const NOW = Date.now();
+const engineWith = (settings = {}) => {
+  const engine = new Engine();
+  engine.configure({ instanceUrl: "https://tube.example.com", ...settings });
+  return engine;
+};
+const search = async (settings, query, items, context = {}) => {
+  const th = fakeTubeHaus({ "/api/v1/search": items });
+  const results = await engineWith(settings).executeSearch(query, 1, context.timeFilter, { fetch: th.fetch, ...context });
+  return { results, calls: th.calls, params: th.calls[0]?.params };
+};
+
+describe("filter words", () => {
+  test("are taken out of the search text and become TubeHaus options", () => {
+    expect(parseQuery("lofi length:long sort:new is:4k is:hdr has:subtitles beats")).toEqual({
+      text: "lofi beats",
+      mode: null,
+      search: { duration: "long", sort: "upload_date", features: "4k,hdr,subtitles" },
+    });
+    expect(parseQuery("Type:Channel SORT:views cats").search).toEqual({ type: "channel", sort: "view_count" });
+    expect(parseQuery("is:creativecommons has:location x").search.features).toBe("creative_commons,location");
+  });
+
+  test("unknown words, values and inherited keys stay in the text", () => {
+    for (const query of ["type:o negative", "https://example.com/x", "length:forever", "constructor:x", "is:__proto__", "sort:toString"]) {
+      expect(parseQuery(query)).toEqual({ text: query, mode: null, search: {} });
+    }
+  });
+
+  test("yt: and th: still choose the links, as a first word or a prefix", () => {
+    expect(parseQuery("yt: cats")).toMatchObject({ text: "cats", mode: "youtube" });
+    expect(parseQuery("th:cats")).toMatchObject({ text: "cats", mode: "tubehaus" });
+    expect(parseQuery("length:short yt: cats")).toMatchObject({ text: "cats", mode: "youtube", search: { duration: "short" } });
+  });
+
+  test("are sent with the search", async () => {
+    const { params } = await search({}, "lofi length:medium sort:rating is:live", []);
+    expect(Object.fromEntries(params)).toMatchObject({ q: "lofi", duration: "medium", sort: "rating", features: "live", type: "all" });
+  });
+
+  test("a query of filter words only doesn't search", async () => {
+    const { calls, results } = await search({}, "length:long is:hd", [video()]);
+    expect(calls).toHaveLength(0);
+    expect(results).toEqual([]);
+  });
+
+  test("degoog's time, language and region filters still apply", async () => {
+    const { params } = await search({}, "cats", [], { timeFilter: "week", lang: "de", region: "at" });
+    expect(Object.fromEntries(params)).toMatchObject({ date: "week", hl: "de", region: "AT" });
+  });
+});
+
+describe("result kinds", () => {
+  test("channels and playlists are asked for by default and can be turned off", async () => {
+    expect((await search({}, "cats", [])).params.get("type")).toBe("all");
+    expect((await search({ channelsAndPlaylists: "false" }, "cats", [])).params.get("type")).toBe("video");
+    expect((await search({ channelsAndPlaylists: "false" }, "type:playlist cats", [])).params.get("type")).toBe("playlist");
+  });
+
+  test("a video", async () => {
+    const { results } = await search({}, "cats", [video()]);
+    expect(results).toEqual([{
+      title: "A video",
+      snippet: "2 years ago • 5 views | Some text here",
+      thumbnail: "https://tube.example.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
+      duration: "3:32",
+      url: "https://tube.example.com/watch?v=dQw4w9WgXcQ",
+      source: "A channel / TubeHaus",
+    }]);
+  });
+
+  test("a channel", async () => {
+    const { results } = await search({}, "cats", [channel()]);
+    expect(results).toEqual([{
+      title: "Some Channel",
+      snippet: "@somechannel • 1.2M subscribers | About this channel",
+      thumbnail: "https://tube.example.com/ggpht/abc=s176-c-k",
+      duration: "Channel",
+      url: "https://tube.example.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw",
+      source: "TubeHaus",
+    }]);
+  });
+
+  test("a playlist", async () => {
+    const { results } = await search({ results: "youtube" }, "cats", [playlist()]);
+    expect(results).toEqual([{
+      title: "A playlist",
+      snippet: "12 videos",
+      thumbnail: "https://tube.example.com/vi/aaaaaaaaaaa/mqdefault.jpg",
+      duration: "Playlist",
+      url: "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf",
+      source: "Owner / YouTube",
+    }]);
+  });
+
+  test("a channel picture is only taken from YouTube's picture hosts", async () => {
+    for (const url of ["https://evil.example/a.jpg", "http://yt3.ggpht.com/a", "javascript:alert(1)", "https://yt3.ggpht.com:8443/a"]) {
+      const { results } = await search({}, "cats", [channel({ authorThumbnails: [{ url, width: 176 }] })]);
+      expect(results[0].thumbnail).toBeUndefined();
+    }
+    const { results } = await search({}, "cats", [channel({ authorThumbnails: [{ url: "https://yt3.googleusercontent.com/x=s176", width: 176 }] })]);
+    expect(results[0].thumbnail).toBe("https://yt3.googleusercontent.com/x=s176");
+  });
+
+  test("items with bad IDs, unknown kinds or wrong types are skipped or cleaned", async () => {
+    const items = [
+      null, "x", 42, [], { type: "hashtag", title: "#cats" },
+      video({ videoId: "bad" }), channel({ authorId: "UC-too-short" }), playlist({ playlistId: "PL/../x" }),
+      video({ videoId: "bbbbbbbbbbb", title: { x: 1 }, author: [], description: 5, publishedText: {}, liveNow: "yes" }),
+    ];
+    const { results } = await search({}, "cats", items);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ title: "bbbbbbbbbbb", source: "TubeHaus", snippet: "5 views", duration: "3:32" });
+  });
+});
+
+describe("less filler", () => {
+  test("videos from YouTube's own titled rows are left out", async () => {
+    const { results } = await search({}, "cats", [video(), video({ videoId: "ccccccccccc", section: "People also watched" })]);
+    expect(results.map((r) => r.url)).toEqual(["https://tube.example.com/watch?v=dQw4w9WgXcQ"]);
+  });
+
+  test("Shorts are left out only with Hide Shorts on", async () => {
+    const items = [video(), video({ videoId: "sssssssssss", short: true })];
+    expect((await search({}, "cats", items)).results).toHaveLength(2);
+    expect((await search({ hideShorts: "true" }, "cats", items)).results).toHaveLength(1);
+  });
+});
+
+describe("upload dates", () => {
+  test("only for videos from the last week", async () => {
+    const day = (secondsAgo) => new Date((NOW / 1000 - secondsAgo) * 1000).toISOString().slice(0, 10);
+    const items = [
+      video({ videoId: "aaaaaaaaaaa", published: NOW / 1000 - 3 * 86400 }),
+      video({ videoId: "bbbbbbbbbbb", published: NOW / 1000 - 30 * 86400 }),
+      video({ videoId: "ccccccccccc", published: NOW / 1000 + 86400 }),
+      video({ videoId: "ddddddddddd", published: "soon" }),
+    ];
+    const { results } = await search({}, "cats", items);
+    expect(results.map((r) => r.publishedAt)).toEqual([day(3 * 86400), undefined, undefined, undefined]);
+  });
+});
+
+describe("pictures and links never show a separate Instance URL", () => {
+  test("with a Public URL, pictures come from YouTube's servers", async () => {
+    const { results } = await search(
+      { instanceUrl: "http://tubehaus:3010", publicUrl: "https://tube.example.com" },
+      "cats",
+      [video(), channel(), playlist()],
+      { signProxyUrl: (u) => `/api/proxy/image?url=${encodeURIComponent(u)}` },
+    );
+    expect(results.map((r) => r.thumbnail)).toEqual([
+      `/api/proxy/image?url=${encodeURIComponent("https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg")}`,
+      `/api/proxy/image?url=${encodeURIComponent("https://yt3.ggpht.com/abc=s176-c-k")}`,
+      `/api/proxy/image?url=${encodeURIComponent("https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg")}`,
+    ]);
+    expect(JSON.stringify(results)).not.toContain("tubehaus:3010");
+    expect(results.every((r) => r.url.startsWith("https://tube.example.com/"))).toBe(true);
+  });
+});
+
+describe("security", () => {
+  test("no login over plain HTTP: refused before any request", async () => {
+    const th = fakeTubeHaus({ "/api/v1/search": [] });
+    const engine = engineWith({ instanceUrl: "http://tube.example.com", username: "me", password: "pw" });
+    await expect(engine.executeSearch("cats", 1, undefined, { fetch: th.fetch })).rejects.toThrow(/plain HTTP/);
+    expect(th.calls).toHaveLength(0);
+  });
+
+  test("login over https and redirects are never followed", async () => {
+    const { calls } = await search({ username: "me", password: "pw" }, "cats", []);
+    expect(calls[0].init.redirect).toBe("manual");
+    expect(calls[0].init.headers.Authorization).toBe(`Basic ${btoa("me:pw")}`);
+  });
+
+  test("a redirect fails the search with an error naming its target", async () => {
+    const th = fakeTubeHaus({
+      "/api/v1/search": new Response(null, { status: 302, headers: { location: "https://login.example.com/x" } }),
+    });
+    const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
+    const err = await engineWith().executeSearch("cats", 1, undefined, { fetch: th.fetch, engineError }).catch((e) => e);
+    expect(err).toMatchObject({ status: "blocked", httpStatus: 302 });
+    expect(err.message).toContain("https://login.example.com");
+  });
+});

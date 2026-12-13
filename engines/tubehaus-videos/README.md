@@ -2,7 +2,9 @@
 
 > **Attention:** Requires a [TubeHaus](https://github.com/biolend83/tubehaus) instance (version 1.6 or newer).
 
-Use your TubeHaus instance to search for YouTube videos in degoog and return them as TubeHaus links, YouTube links or both.
+Use your TubeHaus instance to search for YouTube videos, channels and playlists in degoog and return them as TubeHaus links, YouTube links or both.
+
+The same repository has two companions: [TubeHaus commands](https://github.com/Lur1fa/degoog-tubehaus/tree/main/plugins/tubehaus-commands) (`!tubehaus` for trending videos and a channel's latest uploads) and [TubeHaus suggestions](https://github.com/Lur1fa/degoog-tubehaus/tree/main/autocomplete/tubehaus-suggestions) (YouTube's search suggestions in degoog's search box).
 
 TubeHaus answers in the Invidious API format, so this engine uses its `/api/v1/search` endpoint. TubeHaus doesn't serve Invidious' classic HTML pages, which is why the Invidious engine (it reads the HTML search page) doesn't work with it.
 
@@ -15,25 +17,49 @@ The engine is added to the **Videos** tab.
 - **How to use**  
 The default bang is `!th <your-search>`. The setting "Results" decides whether you get TubeHaus links, YouTube links or both. You can also filter in the Videos search: `yt: <your-search>` shows only YouTube links, `th: <your-search>` only TubeHaus links. This works together with the bang too, e.g. `!th yt: <your-search>`.
 ---
+- **Search filters**  
+Add any of these words to a search, anywhere in it, e.g. `!th lofi length:long sort:new is:4k`. They're taken out of the search text and passed to TubeHaus:
+
+  | Word | Shows |
+  |---|---|
+  | `length:short` / `length:medium` / `length:long` | Videos under 4 minutes / 4 to 20 minutes / over 20 minutes |
+  | `sort:new` / `sort:views` / `sort:rating` | Newest first / most viewed first / best rated first (default: most relevant) |
+  | `type:video` / `type:channel` / `type:playlist` / `type:all` | One kind of result only, or all of them |
+  | `is:live`, `is:hd`, `is:4k`, `is:hdr`, `is:360`, `is:3d`, `is:vr180`, `is:creativecommons` | Videos that are live now, in HD, 4K, HDR, 360°, 3D or VR180, or under a Creative Commons license |
+  | `has:subtitles`, `has:location` | Videos with subtitles, or with a location |
+
+  `is:` and `has:` words can be combined. A word that isn't on this list (like `type:o`) stays part of the search. Other video engines in the Videos tab get these words as plain text, so use them with `!th`.
+---
+- **What you get**  
+  - Videos, channels and playlists, with the channel's picture and a "Channel" or "Playlist" label in place of the length.
+  - Videos from the last week have their upload date. Older ones don't: YouTube only says "2 years ago", which could be any day of a whole year.
+  - Videos from YouTube's own suggestion rows ("People also watched", ...) are left out, because they aren't results for your search. TubeHaus marks those rows.
+---
 
 ## Configuration
 - **Instance URL (required)**  
 The address degoog uses to search your TubeHaus instance (without trailing slash). Usually the address you open TubeHaus at. Redirects aren't followed, so use the final address (for example `https://` if your server redirects plain HTTP there). If degoog can't get past the login in front of TubeHaus, use the address of the TubeHaus server itself, see [Instances behind a login](#instances-behind-a-login).
 ---
 - **Public URL (optional)**  
-The address used for the TubeHaus links in your results, if it differs from the Instance URL (without trailing slash). If it's set, thumbnails are loaded from YouTube's image server (through degoog's image proxy), so the Instance URL doesn't show up in your result pages.
+The address used for the TubeHaus links in your results, if it differs from the Instance URL (without trailing slash). If it's set, thumbnails and channel pictures are loaded from YouTube's image servers (through degoog's image proxy), so the Instance URL doesn't show up in your result pages.
 ---
 - **Results**  
   - TubeHaus => Shows only TubeHaus links
   - YouTube => Shows only YouTube links
   - Both => Shows both results
 ---
+- **Channels and playlists** (on by default)  
+Also show channels and playlists that match. Turn it off for videos only; `type:channel` or `type:playlist` in a search still finds them.
+---
+- **Hide Shorts** (off by default)  
+Leave YouTube Shorts out of the results.
+---
 - **Username / Password (optional)**  
 Sent as HTTP basic auth with every search and only to an `https://` Instance URL (or `localhost`): basic auth isn't encrypted, so the engine won't send it over plain HTTP. Only needed if your instance asks for a login:
   - **Basic auth in front of TubeHaus** (in your reverse proxy, or `TUBEHAUS_AUTH=basic` in TubeHaus' Docker setup): that user name and password.
   - **TubeHaus accounts** (`HT_ACCOUNTS=1`, or `TUBEHAUS_AUTH=accounts` in TubeHaus' Docker setup): the name and password of a TubeHaus account, the same way TubeHaus' apps sign in. This needs your reverse proxy to let TubeHaus check the sign-in (as TubeHaus' Docker setup does).
 
-  With a login, thumbnails are loaded from YouTube's image server (through degoog's image proxy), because the proxy can't log in to your instance.
+  With a login, thumbnails and channel pictures are loaded from YouTube's image servers (through degoog's image proxy), because the proxy can't log in to your instance.
 
   This doesn't work with single sign-on only (`HT_OIDC_ONLY=1`) or with a login gateway such as Authelia or Authentik in front of TubeHaus. See [Instances behind a login](#instances-behind-a-login) for those.
 
@@ -51,11 +77,11 @@ If the engine can't log in to your instance, let degoog reach the TubeHaus serve
      ```
      Create the network once with `docker network create tubehaus-api` and add the same `networks` entries to degoog's container. The address is then `http://tubehaus:3010` (the container's service name).
    - **Same machine, without Docker:** `http://127.0.0.1:3010`.
-   - **Another machine:** the TubeHaus server's address in your LAN or VPN, e.g. `http://192.168.1.20:3010`. Outside Docker the server only listens on `127.0.0.1` by default, so set `HT_BIND=0.0.0.0`, and make sure your firewall only lets your own network reach the port.
+   - **Another machine:** the TubeHaus server's address in your LAN or VPN, e.g. `http://192.168.1.20:3010`. Outside Docker the server only listens on `127.0.0.1` by default, so set `HT_BIND=0.0.0.0` and make sure your firewall only lets your own network reach the port.
 2. **Instance URL:** that address.
 3. **Public URL:** the address you open TubeHaus at, e.g. `https://tube.example.com`.
 4. Leave **Username / Password** empty.
-5. **Thumbnails** come from YouTube's image server through degoog's image proxy, because the Public URL differs from the Instance URL. You don't need **Allow local network images** in degoog for this engine.
+5. **Thumbnails and channel pictures** come from YouTube's image servers through degoog's image proxy, because the Public URL differs from the Instance URL. You don't need **Allow local network images** in degoog for this engine.
 
 ## Security notes
 - **Everyone who can search on your degoog can use this engine.** With Username / Password set, their searches run with your login. That gives them TubeHaus' video search only, not your libraries or history.

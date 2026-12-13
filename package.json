@@ -1,14 +1,30 @@
 {
   "name": "degoog-tubehaus",
-  "description": "A degoog search engine for TubeHaus.",
+  "description": "degoog extensions for TubeHaus: video search, bang commands and search suggestions.",
   "author": "Lur1fa",
   "repo-image": "https://raw.githubusercontent.com/Lur1fa/degoog-tubehaus/main/assets/home-search.svg",
   "engines": [
     {
       "path": "engines/tubehaus-videos",
       "name": "TubeHaus Videos",
-      "description": "Use a TubeHaus instance to search for YouTube Videos in degoog and return them as TubeHaus links, YouTube links or both.",
-      "version": "1.1.0"
+      "description": "Use a TubeHaus instance to search for YouTube videos, channels and playlists in degoog and return them as TubeHaus links, YouTube links or both.",
+      "version": "1.2.0"
+    }
+  ],
+  "plugins": [
+    {
+      "path": "plugins/tubehaus-commands",
+      "name": "TubeHaus Commands",
+      "description": "!tubehaus: trending videos, or a channel's latest uploads, from a TubeHaus instance.",
+      "version": "1.0.0"
+    }
+  ],
+  "autocomplete": [
+    {
+      "path": "autocomplete/tubehaus-suggestions",
+      "name": "TubeHaus Suggestions",
+      "description": "YouTube's search suggestions in degoog's search box, asked through a TubeHaus instance.",
+      "version": "1.0.0"
     }
   ]
 }
