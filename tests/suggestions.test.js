@@ -45,4 +45,47 @@ describe("TubeHaus suggestions", () => {
     expect(calls[0].init.redirect).toBe("manual");
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
   });
+
+  describe("Connect directly", () => {
+    // A real server: with the setting on, the request must reach it without degoog's fetch (its outgoing proxies)
+    const serve = (answer) => Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => answer() });
+    const degoogFetch = (calls) => async (url) => {
+      calls.push(url);
+      throw new Error("HTTP proxy connection failed: CONNECT tunnel failed with status 503");
+    };
+
+    test("on: straight to the Instance URL, past degoog's outgoing proxies", async () => {
+      const server = serve(() => Response.json({ suggestions: ["lofi"] }));
+      try {
+        const calls = [];
+        const provider = new Suggestions();
+        provider.configure({ instanceUrl: `http://127.0.0.1:${server.port}`, directConnection: "true" });
+        expect(await provider.getSuggestions("lo", { fetch: degoogFetch(calls), lang: "de" })).toEqual(["lofi"]);
+        expect(calls).toHaveLength(0);
+      } finally {
+        server.stop(true);
+      }
+    });
+
+    test("on: redirects are still refused", async () => {
+      const server = serve(() => new Response(null, { status: 302, headers: { location: "https://login.example.com/" } }));
+      try {
+        const provider = new Suggestions();
+        provider.configure({ instanceUrl: `http://127.0.0.1:${server.port}`, directConnection: "true" });
+        await expect(provider.getSuggestions("lo", { fetch: degoogFetch([]) })).rejects.toThrow(/redirects/);
+      } finally {
+        server.stop(true);
+      }
+    });
+
+    test("off, as by default: through degoog's fetch", async () => {
+      for (const directConnection of [undefined, "false"]) {
+        const calls = [];
+        const provider = new Suggestions();
+        provider.configure({ instanceUrl: "http://tubehaus:3010", directConnection });
+        await expect(provider.getSuggestions("lo", { fetch: degoogFetch(calls) })).rejects.toThrow(/CONNECT/);
+        expect(calls).toHaveLength(1);
+      }
+    });
+  });
 });
