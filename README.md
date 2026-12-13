@@ -13,5 +13,5 @@ degoog installs each extension folder on its own, so code they share lives in `l
 
 ## License
 - The repository icon (`assets/home-search.svg`) is `home-search` from [Tabler Icons](https://tabler.io/icons), licensed under [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE).
-- The TubeHaus icon in `engines/tubehaus-videos/screenshots/01-tubehaus.webp` is from [TubeHaus](https://github.com/biolend83/tubehaus) and licensed under [AGPL-3.0](https://github.com/biolend83/tubehaus/blob/main/LICENSE).
+- The TubeHaus icon in the screenshots (`engines/tubehaus-videos/screenshots`, `plugins/tubehaus-commands/screenshots`, `autocomplete/tubehaus-suggestions/screenshots`) is from [TubeHaus](https://github.com/biolend83/tubehaus) and licensed under [AGPL-3.0](https://github.com/biolend83/tubehaus/blob/main/LICENSE).
 - Everything else is MIT, see [LICENSE](LICENSE).
