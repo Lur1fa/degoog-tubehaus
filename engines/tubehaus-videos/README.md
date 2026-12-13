@@ -18,10 +18,10 @@ The default bang is `!th <your-search>`. The setting "Results" decides whether y
 
 ## Configuration
 - **Instance URL (required)**  
-The address degoog uses to search your TubeHaus instance (without trailing slash). Usually the address you open TubeHaus at. If degoog can't get past the login in front of TubeHaus, use the address of the TubeHaus server itself, see [Instances behind a login](#instances-behind-a-login).
+The address degoog uses to search your TubeHaus instance (without trailing slash). Usually the address you open TubeHaus at. Redirects aren't followed, so use the final address (for example `https://` if your server redirects plain HTTP there). If degoog can't get past the login in front of TubeHaus, use the address of the TubeHaus server itself, see [Instances behind a login](#instances-behind-a-login).
 ---
 - **Public URL (optional)**  
-The address used for the TubeHaus links in your results, if it differs from the Instance URL (without trailing slash).
+The address used for the TubeHaus links in your results, if it differs from the Instance URL (without trailing slash). If it's set, thumbnails are loaded from YouTube's image server (through degoog's image proxy), so the Instance URL doesn't show up in your result pages.
 ---
 - **Results**  
   - TubeHaus => Shows only TubeHaus links
@@ -29,7 +29,7 @@ The address used for the TubeHaus links in your results, if it differs from the 
   - Both => Shows both results
 ---
 - **Username / Password (optional)**  
-Sent as HTTP basic auth with every search. Only needed if your instance asks for a login:
+Sent as HTTP basic auth with every search and only to an `https://` Instance URL (or `localhost`): basic auth isn't encrypted, so the engine won't send it over plain HTTP. Only needed if your instance asks for a login:
   - **Basic auth in front of TubeHaus** (in your reverse proxy, or `TUBEHAUS_AUTH=basic` in TubeHaus' Docker setup): that user name and password.
   - **TubeHaus accounts** (`HT_ACCOUNTS=1`, or `TUBEHAUS_AUTH=accounts` in TubeHaus' Docker setup): the name and password of a TubeHaus account, the same way TubeHaus' apps sign in. This needs your reverse proxy to let TubeHaus check the sign-in (as TubeHaus' Docker setup does).
 
@@ -55,4 +55,8 @@ If the engine can't log in to your instance, let degoog reach the TubeHaus serve
 2. **Instance URL:** that address.
 3. **Public URL:** the address you open TubeHaus at, e.g. `https://tube.example.com`.
 4. Leave **Username / Password** empty.
-5. **Thumbnails** come from the Instance URL through degoog's image proxy, which by default refuses host names that resolve to local network addresses. In degoog, enable **Server settings > Proxy > Allow local network images** and add the Instance URL's host name to its allow list.
+5. **Thumbnails** come from YouTube's image server through degoog's image proxy, because the Public URL differs from the Instance URL. You don't need **Allow local network images** in degoog for this engine.
+
+## Security notes
+- **Everyone who can search on your degoog can use this engine.** With Username / Password set, their searches run with your login. That gives them TubeHaus' video search only, not your libraries or history.
+- **Outgoing proxies.** If degoog sends engine requests through proxies (**Server settings > Proxy**), the searches to your TubeHaus instance go through them too. To connect directly, turn on **Override proxies** in this engine's advanced settings and leave **Proxy override list** empty.
