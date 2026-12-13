@@ -106,6 +106,74 @@ describe("trending", () => {
   });
 });
 
+describe("a channel's latest uploads", () => {
+  const UCID = "UCuAXFkgsw1L7xaCfnd5JJOw";
+  const uploads = { videos: [video({ author: "Some Channel" })] };
+  const notFound = () => Response.json({ error: "Couldn't find that page" }, { status: 404 });
+  // As degoog's: an answer that isn't ok fails the search
+  const sentinel = (response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  };
+
+  test("channel: with a handle (its @ can be left out), an ID or a /channel/ link goes straight to it", async () => {
+    for (const [query, path] of [
+      ["channel:@somechannel", "/api/v1/channels/@somechannel/videos"],
+      ["channel:somechannel", "/api/v1/channels/@somechannel/videos"],
+      [`channel:${UCID}`, `/api/v1/channels/${UCID}/videos`],
+      [`channel:https://www.youtube.com/channel/${UCID}/videos`, `/api/v1/channels/${UCID}/videos`],
+    ]) {
+      const { results, calls } = await list(query, { [path]: uploads });
+      expect(calls.map((c) => c.path)).toEqual([path]);
+      expect(results.map((r) => r.url)).toEqual(["https://tube.example.com/watch?v=dQw4w9WgXcQ"]);
+    }
+  });
+
+  test("/c/ and /user/ links and handles in other scripts: TubeHaus resolves them, the link keeps its case", async () => {
+    for (const [query, asked] of [
+      ["channel:https://www.youtube.com/c/LinusTechTips", "https://www.youtube.com/c/LinusTechTips"],
+      ["channel:youtube.com/user/LegacyName", "https://www.youtube.com/user/LegacyName"],
+      ["channel:@ñandú", "https://www.youtube.com/@%C3%B1and%C3%BA"],
+      ["channel:ñandú", "https://www.youtube.com/@%C3%B1and%C3%BA"],
+    ]) {
+      const { results, calls } = await list(query, {
+        "/api/v1/resolveurl": { ucid: UCID, pageType: "WEB_PAGE_TYPE_CHANNEL" },
+        [`/api/v1/channels/${UCID}/videos`]: uploads,
+      });
+      expect(calls.map((c) => c.path)).toEqual(["/api/v1/resolveurl", `/api/v1/channels/${UCID}/videos`]);
+      expect(calls[0].params.get("url")).toBe(asked);
+      expect(results).toHaveLength(1);
+    }
+  });
+
+  test("no such channel, or a link to something else: no results, not an error", async () => {
+    const missing = await list("channel:@nobodyhere", { "/api/v1/channels/@nobodyhere/videos": notFound() }, { context: { sentinel } });
+    expect(missing.results).toEqual([]);
+
+    const unresolved = await list("channel:youtube.com/c/Nobody", { "/api/v1/resolveurl": notFound() }, { context: { sentinel } });
+    expect(unresolved.calls.map((c) => c.path)).toEqual(["/api/v1/resolveurl"]);
+    expect(unresolved.results).toEqual([]);
+
+    const watch = await list("channel:https://www.youtube.com/watch?v=dQw4w9WgXcQ", {});
+    expect(watch.results).toEqual([]);
+    expect(watch.calls).toHaveLength(0);
+  });
+
+  test("TubeHaus failing, or another server's 404, is still an error", async () => {
+    const down = { "/api/v1/channels/@somechannel/videos": new Response("down", { status: 502 }) };
+    await expect(list("channel:@somechannel", down, { context: { sentinel } })).rejects.toThrow("HTTP 502");
+    await expect(list("channel:@somechannel", {}, { context: { sentinel } })).rejects.toThrow("HTTP 404");
+  });
+
+  test("channel: wins over is:trending, and its value isn't search text", () => {
+    expect(parseQuery("is:trending Channel:@Some.Channel cats")).toEqual({
+      text: "cats",
+      mode: null,
+      search: {},
+      list: { channel: "@Some.Channel" },
+    });
+  });
+});
+
 describe("result kinds", () => {
   test("channels and playlists are asked for by default and can be turned off", async () => {
     expect((await search({}, "cats", [])).params.get("type")).toBe("all");

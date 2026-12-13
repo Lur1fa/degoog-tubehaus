@@ -1,5 +1,8 @@
 import {
+  CHANNEL_ID_RE,
   RESULTS_FIELD,
+  channelLink,
+  channelRef,
   connectionFields,
   languageCode,
   linkTargets,
@@ -37,7 +40,7 @@ const LINK_MODES = { "yt:": "youtube", "th:": "tubehaus" };
 const TRENDING_KINDS = new Set(["music", "gaming", "news", "movies", "sports"]);
 
 // Splits the filter words and the yt: / th: prefixes off a query; unknown words stay in the search text
-// list: a list to show instead of searching (is:trending, trending:music)
+// list: a list to show instead of searching (is:trending, trending:music, channel:@handle)
 export const parseQuery = (query) => {
   const words = text(query).trim().split(/\s+/).filter(Boolean);
   const search = {};
@@ -48,6 +51,11 @@ export const parseQuery = (query) => {
 
   const addWord = (word) => {
     const [, key, value] = FILTER_WORD_RE.exec(word.toLowerCase()) ?? [];
+    if (key === "channel") {
+      // As written: links and IDs are case-sensitive
+      list = { channel: word.slice(word.indexOf(":") + 1) };
+      return;
+    }
     if ((key === "is" && value === "trending") || (key === "trending" && TRENDING_KINDS.has(value))) {
       list ??= { trending: key === "trending" ? value : "" };
       return;
@@ -126,8 +134,8 @@ export default class TubeHausEngine {
     return context?.engineError?.(status, message, { httpStatus, engine: this.name }) ?? new Error(message);
   }
 
-  // A TubeHaus API answer, null if there's none
-  async get(context, path, params) {
+  // A TubeHaus API answer, null if there's none; missing: the answer when TubeHaus says there's no such thing
+  async get(context, path, params, { missing } = {}) {
     const hl = languageCode(context?.lang);
     if (hl) params.set("hl", hl);
     if (typeof context?.region === "string" && /^[a-z]{2}$/i.test(context.region)) {
@@ -141,6 +149,11 @@ export default class TubeHausEngine {
       showTarget: false,
     });
 
+    if (missing !== undefined && response.status === 404) {
+      // Another server's 404 (a wrong Instance URL) is still a problem
+      const body = await readJson(response, this.name).catch(() => null);
+      if (typeof body?.error === "string") return missing;
+    }
     context?.sentinel?.(response, this.name);
     if (!response.ok) return null;
     return readJson(response, this.name, (message, httpStatus) => this.fail(context, message, httpStatus, "parse_error"));
@@ -157,7 +170,25 @@ export default class TubeHausEngine {
   }
 
   async list(list, context) {
-    return this.get(context, "/api/v1/trending", new URLSearchParams(list.trending ? { type: list.trending } : {}));
+    if (list.channel === undefined) {
+      return this.get(context, "/api/v1/trending", new URLSearchParams(list.trending ? { type: list.trending } : {}));
+    }
+    const ref = await this.channelId(list.channel, context);
+    const data = ref && (await this.get(context, `/api/v1/channels/${ref}/videos`, new URLSearchParams(), { missing: null }));
+    return data?.videos ?? null;
+  }
+
+  // A channel ID or @handle from a handle (its @ can be left out), an ID or a link, resolved exactly: never searched for
+  async channelId(value, context) {
+    const isHandle = channelRef(value) === null && channelLink(value) === null;
+    const input = isHandle ? `@${value}` : value;
+    const ref = channelRef(input);
+    if (ref) return ref;
+    const link = channelLink(input);
+    if (!link) return null;
+    const data = await this.get(context, "/api/v1/resolveurl", new URLSearchParams({ url: link }), { missing: null });
+    const ucid = text(data?.ucid);
+    return CHANNEL_ID_RE.test(ucid) ? ucid : null;
   }
 
   async executeSearch(query, page = 1, timeFilter, context) {
