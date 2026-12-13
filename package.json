@@ -8,7 +8,7 @@
       "path": "engines/tubehaus-videos",
       "name": "TubeHaus Videos",
       "description": "Use a TubeHaus instance to search for YouTube videos, channels and playlists in degoog and return them as TubeHaus links, YouTube links or both.",
-      "version": "1.2.0"
+      "version": "1.2.1"
     }
   ],
   "plugins": [
@@ -16,7 +16,7 @@
       "path": "plugins/tubehaus-commands",
       "name": "TubeHaus Commands",
       "description": "!tubehaus: trending videos, or a channel's latest uploads, from a TubeHaus instance.",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ],
   "autocomplete": [
@@ -24,7 +24,7 @@
       "path": "autocomplete/tubehaus-suggestions",
       "name": "TubeHaus Suggestions",
       "description": "YouTube's search suggestions in degoog's search box, asked through a TubeHaus instance.",
-      "version": "1.0.1"
+      "version": "1.0.2"
     }
   ]
 }

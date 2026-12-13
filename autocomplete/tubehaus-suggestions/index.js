@@ -1,4 +1,4 @@
-import { connectionFields, readConnection, text, tubehausGet } from "./tubehaus.js";
+import { connectionFields, languageCode, readConnection, readJson, text, tubehausGet } from "./tubehaus.js";
 
 const TIMEOUT_MS = 5_000;
 const MAX_SUGGESTIONS = 10;
@@ -21,7 +21,8 @@ export default class TubeHausSuggestions {
     if (!this.instanceUrl || !q) return [];
 
     const params = new URLSearchParams({ q });
-    if (/^[a-z]{2}$/.test(text(context?.lang))) params.set("hl", context.lang);
+    const hl = languageCode(context?.lang);
+    if (hl) params.set("hl", hl);
 
     const response = await tubehausGet(this, "/api/v1/search/suggestions", params, {
       fetch: context?.fetch ?? fetch,
@@ -29,7 +30,7 @@ export default class TubeHausSuggestions {
     });
     if (!response.ok) throw new Error(`${this.name} suggestions: the instance answered HTTP ${response.status}`);
 
-    const data = await response.json();
+    const data = await readJson(response, `${this.name} suggestions`);
     const list = Array.isArray(data?.suggestions) ? data.suggestions : [];
     const suggestions = list
       .map((s) => text(s).trim())

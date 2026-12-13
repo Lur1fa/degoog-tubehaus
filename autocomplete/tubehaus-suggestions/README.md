@@ -7,7 +7,7 @@ YouTube's search suggestions in degoog's search box, asked through your TubeHaus
 ## Configuration
 The connection settings work as in the [TubeHaus Videos engine](https://github.com/Lur1fa/degoog-tubehaus/tree/main/engines/tubehaus-videos), so use the same values there and here:
 - **Instance URL (required)**: the address degoog uses to reach TubeHaus. Redirects aren't followed, so use the final address.
-- **Username / Password (optional)**: only for a login in front of TubeHaus and only sent to an `https://` Instance URL (or `localhost`).
+- **Username / Password (optional)**: only for a login in front of TubeHaus and only sent to an `https://` Instance URL.
 
 degoog keeps each extension's settings apart, which is why they're asked for again here. **Score** (in the advanced settings) decides where these suggestions go among those of your other suggestion providers.
 

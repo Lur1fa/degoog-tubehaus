@@ -55,9 +55,11 @@ Also show channels and playlists that match. Turn it off for videos only; `type:
 Leave YouTube Shorts out of the results.
 ---
 - **Username / Password (optional)**  
-Sent as HTTP basic auth with every search and only to an `https://` Instance URL (or `localhost`): basic auth isn't encrypted, so the engine won't send it over plain HTTP. Only needed if your instance asks for a login:
+Sent as HTTP basic auth with every search and only to an `https://` Instance URL: basic auth isn't encrypted, so the engine won't send it over plain HTTP, not even to `localhost` (degoog's outgoing proxies would see it). Only needed if your instance asks for a login:
   - **Basic auth in front of TubeHaus** (in your reverse proxy, or `TUBEHAUS_AUTH=basic` in TubeHaus' Docker setup): that user name and password.
   - **TubeHaus accounts** (`HT_ACCOUNTS=1`, or `TUBEHAUS_AUTH=accounts` in TubeHaus' Docker setup): the name and password of a TubeHaus account, the same way TubeHaus' apps sign in. This needs your reverse proxy to let TubeHaus check the sign-in (as TubeHaus' Docker setup does).
+
+  Put the login only here, never in the Instance URL or Public URL (`https://me:pw@...`): those addresses show up in your results, so the engine refuses them with a login in them.
 
   With a login, thumbnails and channel pictures are loaded from YouTube's image servers (through degoog's image proxy), because the proxy can't log in to your instance.
 

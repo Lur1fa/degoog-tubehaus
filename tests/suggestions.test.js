@@ -18,6 +18,11 @@ describe("TubeHaus suggestions", () => {
     expect(Object.fromEntries(calls[0].params)).toEqual({ q: "lo", hl: "de" });
   });
 
+  test("three-letter languages are asked for too", async () => {
+    const { calls } = await suggest({ suggestions: [] }, "lo", {}, { lang: "fil" });
+    expect(calls[0].params.get("hl")).toBe("fil");
+  });
+
   test("nothing to ask about, or not set up: no request", async () => {
     expect((await suggest({ suggestions: ["x"] }, "   ")).calls).toHaveLength(0);
     expect((await suggest({ suggestions: ["x"] }, "lo", { instanceUrl: "" })).calls).toHaveLength(0);
@@ -28,8 +33,14 @@ describe("TubeHaus suggestions", () => {
     await expect(suggest(new Response("down", { status: 503 }))).rejects.toThrow("HTTP 503");
   });
 
+  test("a web page instead of JSON, like a login page, says so", async () => {
+    await expect(suggest(new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } }))).rejects.toThrow(/login page/);
+  });
+
   test("same rules as the engine: no login over plain HTTP, no redirects, a time limit", async () => {
     await expect(suggest({ suggestions: [] }, "lo", { instanceUrl: "http://tube.example.com", username: "me" })).rejects.toThrow(/plain HTTP/);
+    const inUrl = await suggest({ suggestions: [] }, "lo", { instanceUrl: "http://me:pw@tube.example.com" }).catch((e) => e);
+    expect(inUrl.message).toContain("Username / Password");
     const { calls } = await suggest({ suggestions: [] });
     expect(calls[0].init.redirect).toBe("manual");
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);

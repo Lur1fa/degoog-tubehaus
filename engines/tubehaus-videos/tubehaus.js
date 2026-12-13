@@ -7,7 +7,6 @@ export const CHANNEL_ID_RE = /^UC[\w-]{22}$/;
 export const PLAYLIST_ID_RE = /^[\w-]{10,64}$/;
 export const HANDLE_RE = /^@[\w.-]{3,30}$/;
 
-const LOOPBACK_IPV4_RE = /^127(?:\.\d{1,3}){3}$/;
 const PLAYLIST_THUMB_RE = /^https:\/\/i\.ytimg\.com\/vi\/([\w-]{11})\//;
 const AVATAR_HOSTS = new Set(["yt3.ggpht.com", "yt3.googleusercontent.com"]);
 const SNIPPET_MAX = 240;
@@ -27,6 +26,12 @@ export const toggle = (value, fallback) => {
 
 export const cleanUrl = (value) => text(value).trim().replace(/\/+$/, "");
 
+// YouTube's language (TubeHaus' ?hl=) from degoog's "de", "fil" or "pt-BR"
+export const languageCode = (value) => {
+  const code = text(value).split(/[-_]/)[0].toLowerCase();
+  return /^[a-z]{2,3}$/.test(code) ? code : "";
+};
+
 const joinParts = (parts, separator) => parts.filter(Boolean).join(separator);
 
 const clip = (value) => {
@@ -41,6 +46,9 @@ export const RESULTS_FIELD = {
   options: ["tubehaus", "youtube", "both"],
   description: "Which links to show in search results",
 };
+
+// Any other value would show no results at all
+export const resultsSetting = (value) => (RESULTS_FIELD.options.includes(value) ? value : "tubehaus");
 
 export const connectionFields = ({ publicUrl = false } = {}) => [
   {
@@ -86,14 +94,26 @@ export const readConnection = (settings) => ({
   password: text(settings.password),
 });
 
-// Basic auth is only base64, so send it over HTTPS or to this machine
+// Basic auth is only base64, so send it over HTTPS only: even a request to localhost goes through degoog's
+// outgoing proxies if it has any and they would see it
 export const canSendLogin = (address) => {
   try {
-    const { protocol, hostname } = new URL(address);
-    return protocol === "https:" || hostname === "localhost" || hostname === "[::1]" || LOOPBACK_IPV4_RE.test(hostname);
+    return new URL(address).protocol === "https:";
   } catch {
     return false;
   }
+};
+
+const urlProblem = (address) => {
+  let url;
+  try {
+    url = new URL(address);
+  } catch {
+    return "isn't a valid address";
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return "must start with http:// or https://";
+  if (url.username || url.password) return "can't contain a username or password: put them in Username / Password";
+  return "";
 };
 
 const redirectTarget = (response, from) => {
@@ -106,9 +126,14 @@ const redirectTarget = (response, from) => {
 
 const plainError = (message) => new Error(message);
 
-// One GET to the TubeHaus API. Don't follow redirects; the login goes only to https:// or loopback
-export const tubehausGet = async (config, path, params, { fetch, signal, acceptLanguage, fail = plainError } = {}) => {
+// One GET to the TubeHaus API. Don't follow redirects; the login goes only to https://
+// showTarget: false when everyone sees the errors
+export const tubehausGet = async (config, path, params, { fetch, signal, acceptLanguage, fail = plainError, showTarget = true } = {}) => {
   const name = config.name || "TubeHaus";
+  for (const [label, address] of [["Instance URL", config.instanceUrl], ["Public URL", config.publicUrl]]) {
+    const problem = address ? urlProblem(address) : "";
+    if (problem) throw fail(`${name}: the ${label} ${problem}.`);
+  }
   const headers = { "User-Agent": USER_AGENT, Accept: "application/json" };
   if (acceptLanguage) headers["Accept-Language"] = acceptLanguage;
   if (config.username || config.password) {
@@ -123,13 +148,23 @@ export const tubehausGet = async (config, path, params, { fetch, signal, acceptL
   const response = await fetch(url, { headers, redirect: "manual", ...(signal && { signal }) });
 
   if (response.status >= 300 && response.status < 400) {
-    const target = redirectTarget(response, url);
+    const target = showTarget ? redirectTarget(response, url) : "";
     throw fail(
       `${name}: the Instance URL redirects${target ? ` to ${target}` : ""} (HTTP ${response.status}). Set the Instance URL to the address it redirects to.`,
       response.status,
     );
   }
   return response;
+};
+
+export const readJson = async (response, name, fail = plainError) => {
+  const body = await response.text();
+  try {
+    return JSON.parse(body);
+  } catch {
+    const page = /^\s*</.test(body) ? " but with a web page: is a login page in front of TubeHaus?" : ".";
+    throw fail(`${name}: the Instance URL didn't answer with JSON${page}`, response.status);
+  }
 };
 
 // Only load pictures from the Instance URL when it's also the address in the links

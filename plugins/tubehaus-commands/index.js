@@ -3,8 +3,11 @@ import {
   HANDLE_RE,
   RESULTS_FIELD,
   connectionFields,
+  languageCode,
   linkTargets,
   readConnection,
+  readJson,
+  resultsSetting,
   text,
   toResults,
   tubehausGet,
@@ -13,17 +16,25 @@ import {
 const TRENDING_KINDS = new Set(["music", "gaming", "news", "movies", "sports"]);
 const TIMEOUT_MS = 10_000;
 const TITLE_INPUT_MAX = 80;
+const SCHEME_RE = /^[a-z][a-z\d+.-]*:\/\//i;
+// A link without https://, e.g. youtube.com/c/Name: a host with a dot, then a path
+const BARE_LINK_RE = /^[\w-]+(?:\.[\w-]+)+(?::\d+)?\//;
+const ANY_HANDLE_RE = /^@[^\s/?#]+$/u;
+
+const asUrl = (value) => {
+  try {
+    return new URL(SCHEME_RE.test(value) ? value : `https://${value}`);
+  } catch {
+    return null;
+  }
+};
 
 // A channel ID or @handle from an ID, a handle or a YouTube / TubeHaus channel link
 export const channelRef = (input) => {
   const value = text(input).trim();
   if (CHANNEL_ID_RE.test(value) || HANDLE_RE.test(value)) return value;
-  let url;
-  try {
-    url = new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(value) ? value : `https://${value}`);
-  } catch {
-    return null;
-  }
+  const url = asUrl(value);
+  if (!url) return null;
   const [first = "", second = ""] = url.pathname.split("/").filter(Boolean);
   if (first === "channel" && CHANNEL_ID_RE.test(second)) return second;
   let handle;
@@ -35,6 +46,20 @@ export const channelRef = (input) => {
   return HANDLE_RE.test(handle) ? handle : null;
 };
 
+// For what channelRef can't read: null for a channel's name (searched for), else the YouTube address for TubeHaus'
+// /api/v1/resolveurl of a /c/ or /user/ link or a handle in another script; "" for a link to something else
+export const channelLink = (input) => {
+  const value = text(input).trim();
+  if (ANY_HANDLE_RE.test(value)) return `https://www.youtube.com/@${encodeURIComponent(value.slice(1))}`;
+  if (!SCHEME_RE.test(value) && !BARE_LINK_RE.test(value)) return null;
+  const url = asUrl(value);
+  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return "";
+  const [first = "", second = ""] = url.pathname.split("/").filter(Boolean);
+  if ((first === "c" || first === "user") && second) return `https://www.youtube.com/${first}/${second}`;
+  if (/^@./.test(first)) return `https://www.youtube.com/${first}`;
+  return "";
+};
+
 const shorten = (value) => (value.length > TITLE_INPUT_MAX ? `${value.slice(0, TITLE_INPUT_MAX)}…` : value);
 
 export default class TubeHausCommand {
@@ -44,6 +69,7 @@ export default class TubeHausCommand {
   aliases = ["tube"];
   searchType = "videos";
   isClientExposed = false;
+  respectRateLimiting = true;
 
   settingsSchema = [
     ...connectionFields({ publicUrl: true }),
@@ -68,7 +94,7 @@ export default class TubeHausCommand {
 
   configure(settings) {
     Object.assign(this, readConnection(settings));
-    if (typeof settings.results === "string") this.results = settings.results;
+    this.results = resultsSetting(settings.results);
     const region = text(settings.region).trim().toUpperCase();
     this.region = /^[A-Z]{2}$/.test(region) ? region : "";
   }
@@ -81,15 +107,21 @@ export default class TubeHausCommand {
     return Boolean(this.instanceUrl);
   }
 
-  async get(path, params, context) {
-    const lang = text(context?.locale).split(/[-_]/)[0].toLowerCase();
-    if (/^[a-z]{2}$/.test(lang)) params.set("hl", lang);
+  // missing: the answer when TubeHaus says there's no such thing (its 404 with an error in JSON)
+  async get(path, params, context, { missing } = {}) {
+    const hl = languageCode(context?.locale);
+    if (hl) params.set("hl", hl);
     const response = await tubehausGet(this, path, params, {
       fetch: this.httpFetch ?? fetch,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    if (response.status === 404 && missing !== undefined) {
+      // Another server's 404 (a wrong Instance URL) is still a problem
+      const body = await readJson(response, this.name).catch(() => null);
+      if (typeof body?.error === "string") return missing;
+    }
     if (!response.ok) throw new Error(`${this.name}: the instance answered HTTP ${response.status}`);
-    return response.json();
+    return readJson(response, this.name);
   }
 
   // Plain https:// thumbnails: degoog drops other addresses from command results and proxies these itself
@@ -119,12 +151,28 @@ export default class TubeHausCommand {
     return channel ? { ref: channel.authorId, name: text(channel.author).trim() } : null;
   }
 
-  async channel(input, context) {
-    const ref = channelRef(input);
-    const found = ref ? { ref, name: "" } : await this.findChannel(input, context);
-    if (!found) return { title: `No channel found for "${shorten(input)}"`, html: "", results: [], searchType: "videos" };
+  notFound(input) {
+    return { title: `No channel found for "${shorten(input)}"`, html: "", results: [], searchType: "videos" };
+  }
 
-    const data = await this.get(`/api/v1/channels/${found.ref}/videos`, new URLSearchParams(), context);
+  // A link is resolved exactly, never searched for: the first channel a search finds may be another one
+  async locate(input, context) {
+    const ref = channelRef(input);
+    if (ref) return { ref, name: "" };
+    const link = channelLink(input);
+    if (link === null) return this.findChannel(input, context);
+    if (!link) return null;
+    const data = await this.get("/api/v1/resolveurl", new URLSearchParams({ url: link }), context, { missing: null });
+    const ucid = text(data?.ucid);
+    return CHANNEL_ID_RE.test(ucid) ? { ref: ucid, name: "" } : null;
+  }
+
+  async channel(input, context) {
+    const found = await this.locate(input, context);
+    if (!found) return this.notFound(input);
+
+    const data = await this.get(`/api/v1/channels/${found.ref}/videos`, new URLSearchParams(), context, { missing: null });
+    if (!data) return this.notFound(input);
     const videos = Array.isArray(data?.videos) ? data.videos : [];
     const name = found.name || text(videos[0]?.author).trim() || found.ref;
     return this.page(`Latest from ${name}`, videos);

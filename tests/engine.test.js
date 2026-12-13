@@ -37,6 +37,11 @@ describe("filter words", () => {
     expect(parseQuery("length:short yt: cats")).toMatchObject({ text: "cats", mode: "youtube", search: { duration: "short" } });
   });
 
+  test("a filter word right after a yt: / th: prefix is still a filter word", () => {
+    expect(parseQuery("yt:length:long cats")).toEqual({ text: "cats", mode: "youtube", search: { duration: "long" } });
+    expect(parseQuery("th:type:o negative")).toEqual({ text: "type:o negative", mode: "tubehaus", search: {} });
+  });
+
   test("are sent with the search", async () => {
     const { params } = await search({}, "lofi length:medium sort:rating is:live", []);
     expect(Object.fromEntries(params)).toMatchObject({ q: "lofi", duration: "medium", sort: "rating", features: "live", type: "all" });
@@ -51,6 +56,16 @@ describe("filter words", () => {
   test("degoog's time, language and region filters still apply", async () => {
     const { params } = await search({}, "cats", [], { timeFilter: "week", lang: "de", region: "at" });
     expect(Object.fromEntries(params)).toMatchObject({ date: "week", hl: "de", region: "AT" });
+  });
+
+  test("every language degoog has goes to TubeHaus, which ignores Accept-Language", async () => {
+    const hl = async (lang) => (await search({}, "cats", [], { lang })).params.get("hl");
+    expect(await hl("ko")).toBe("ko");
+    expect(await hl("nl")).toBe("nl");
+    expect(await hl("fil")).toBe("fil");
+    expect(await hl("pt-BR")).toBe("pt");
+    expect(await hl("x1")).toBeNull();
+    expect(await hl(undefined)).toBeNull();
   });
 });
 
@@ -83,6 +98,13 @@ describe("result kinds", () => {
       url: "https://tube.example.com/channel/UCuAXFkgsw1L7xaCfnd5JJOw",
       source: "TubeHaus",
     }]);
+  });
+
+  test("an unknown Results setting shows TubeHaus links, not nothing", async () => {
+    for (const results of ["bogus", "", 5]) {
+      const found = (await search({ results }, "cats", [video()])).results;
+      expect(found.map((r) => r.url)).toEqual(["https://tube.example.com/watch?v=dQw4w9WgXcQ"]);
+    }
   });
 
   test("a playlist", async () => {
@@ -171,19 +193,56 @@ describe("security", () => {
     expect(th.calls).toHaveLength(0);
   });
 
+  test("no login over plain HTTP to this machine either: degoog's outgoing proxies would see it", async () => {
+    for (const instanceUrl of ["http://localhost:3010", "http://127.0.0.1:3010", "http://[::1]:3010"]) {
+      const th = fakeTubeHaus({ "/api/v1/search": [] });
+      const engine = engineWith({ instanceUrl, username: "me", password: "pw" });
+      await expect(engine.executeSearch("cats", 1, undefined, { fetch: th.fetch })).rejects.toThrow(/plain HTTP/);
+      expect(th.calls).toHaveLength(0);
+    }
+  });
+
+  test("a login written into the Instance URL is refused before any request, and never shown", async () => {
+    for (const instanceUrl of ["http://me:pw@tube.example.com", "https://me:pw@tube.example.com", "https://me@tube.example.com"]) {
+      const th = fakeTubeHaus({ "/api/v1/search": [video()] });
+      const err = await engineWith({ instanceUrl }).executeSearch("cats", 1, undefined, { fetch: th.fetch }).catch((e) => e);
+      expect(err).toBeInstanceOf(Error);
+      expect(err.message).toContain("Username / Password");
+      expect(err.message).not.toMatch(/me:pw|me@/);
+      expect(th.calls).toHaveLength(0);
+    }
+  });
+
+  test("only http:// and https:// addresses make links", async () => {
+    for (const settings of [{ publicUrl: "javascript:alert(1);//x" }, { publicUrl: "https://me:pw@tube.example.com" }, { instanceUrl: "ftp://tube.example.com" }]) {
+      const th = fakeTubeHaus({ "/api/v1/search": [video()] });
+      await expect(engineWith(settings).executeSearch("cats", 1, undefined, { fetch: th.fetch })).rejects.toThrow(/Instance URL|Public URL/);
+      expect(th.calls).toHaveLength(0);
+    }
+  });
+
+  test("a web page instead of JSON, like a login page, says so", async () => {
+    const th = fakeTubeHaus({ "/api/v1/search": new Response("<!doctype html><title>Sign in</title>", { headers: { "content-type": "text/html" } }) });
+    const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
+    const err = await engineWith().executeSearch("cats", 1, undefined, { fetch: th.fetch, engineError }).catch((e) => e);
+    expect(err).toMatchObject({ status: "parse_error", httpStatus: 200 });
+    expect(err.message).toContain("login page");
+  });
+
   test("login over https and redirects are never followed", async () => {
     const { calls } = await search({ username: "me", password: "pw" }, "cats", []);
     expect(calls[0].init.redirect).toBe("manual");
     expect(calls[0].init.headers.Authorization).toBe(`Basic ${btoa("me:pw")}`);
   });
 
-  test("a redirect fails the search with an error naming its target", async () => {
+  test("a redirect fails the search; degoog shows engine errors to everyone, so not where it goes", async () => {
     const th = fakeTubeHaus({
       "/api/v1/search": new Response(null, { status: 302, headers: { location: "https://login.example.com/x" } }),
     });
     const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
     const err = await engineWith().executeSearch("cats", 1, undefined, { fetch: th.fetch, engineError }).catch((e) => e);
     expect(err).toMatchObject({ status: "blocked", httpStatus: 302 });
-    expect(err.message).toContain("https://login.example.com");
+    expect(err.message).toContain("redirects");
+    expect(err.message).not.toContain("login.example.com");
   });
 });

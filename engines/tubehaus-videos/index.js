@@ -1,9 +1,12 @@
 import {
   RESULTS_FIELD,
   connectionFields,
+  languageCode,
   linkTargets,
   lookup,
   readConnection,
+  readJson,
+  resultsSetting,
   text,
   toResults,
   toggle,
@@ -11,7 +14,6 @@ import {
 } from "./tubehaus.js";
 
 const TIME_RANGE_MAP = { hour: "hour", day: "today", week: "week", month: "month", year: "year" };
-const LANG_MAP = { en: "en", de: "de", fr: "fr", it: "it", es: "es", pt: "pt", ru: "ru", ja: "ja", zh: "zh" };
 
 // Filter words in the query, e.g. "length:long sort:new is:4k" and the TubeHaus search option each sets
 const FILTER_WORDS = {
@@ -41,6 +43,18 @@ export const parseQuery = (query) => {
   const rest = [];
   let mode = null;
 
+  const addWord = (word) => {
+    const [, key, value] = FILTER_WORD_RE.exec(word.toLowerCase()) ?? [];
+    const option = lookup(lookup(FILTER_WORDS, key) ?? {}, value);
+    if (!option) {
+      rest.push(word);
+      return;
+    }
+    const [param, setting] = option;
+    if (param === "features") features.add(setting);
+    else search[param] = setting;
+  };
+
   words.forEach((word, index) => {
     const lower = word.toLowerCase();
     const prefix = lower.slice(0, 3);
@@ -50,18 +64,10 @@ export const parseQuery = (query) => {
     }
     if (index === 0 && lookup(LINK_MODES, prefix)) {
       mode = LINK_MODES[prefix];
-      rest.push(word.slice(3));
+      addWord(word.slice(3));
       return;
     }
-    const [, key, value] = FILTER_WORD_RE.exec(lower) ?? [];
-    const option = lookup(lookup(FILTER_WORDS, key) ?? {}, value);
-    if (!option) {
-      rest.push(word);
-      return;
-    }
-    const [param, setting] = option;
-    if (param === "features") features.add(setting);
-    else search[param] = setting;
+    addWord(word);
   });
 
   if (features.size) search.features = [...features].join(",");
@@ -104,13 +110,13 @@ export default class TubeHausEngine {
 
   configure(settings) {
     Object.assign(this, readConnection(settings));
-    if (typeof settings.results === "string") this.results = settings.results;
+    this.results = resultsSetting(settings.results);
     this.channelsAndPlaylists = toggle(settings.channelsAndPlaylists, true);
     this.hideShorts = toggle(settings.hideShorts, false);
   }
 
-  fail(context, message, httpStatus) {
-    return context?.engineError?.("blocked", message, { httpStatus, engine: this.name }) ?? new Error(message);
+  fail(context, message, httpStatus, status = "blocked") {
+    return context?.engineError?.(status, message, { httpStatus, engine: this.name }) ?? new Error(message);
   }
 
   async executeSearch(query, page = 1, timeFilter, context) {
@@ -131,7 +137,7 @@ export default class TubeHausEngine {
     const date = lookup(TIME_RANGE_MAP, timeFilter);
     if (date) params.set("date", date);
 
-    const hl = lookup(LANG_MAP, context?.lang);
+    const hl = languageCode(context?.lang);
     if (hl) params.set("hl", hl);
 
     if (typeof context?.region === "string" && /^[a-z]{2}$/i.test(context.region)) {
@@ -142,12 +148,14 @@ export default class TubeHausEngine {
       fetch: context?.fetch ?? fetch,
       acceptLanguage: context?.buildAcceptLanguage?.() || "en-US,en;q=0.9",
       fail: (message, httpStatus) => this.fail(context, message, httpStatus),
+      showTarget: false,
     });
 
     context?.sentinel?.(response, this.name);
     if (!response.ok) return [];
 
-    return toResults(await response.json(), {
+    const items = await readJson(response, this.name, (message, httpStatus) => this.fail(context, message, httpStatus, "parse_error"));
+    return toResults(items, {
       mode: mode || this.results,
       targets: linkTargets(this),
       sign: context?.signProxyUrl,
