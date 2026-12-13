@@ -4,7 +4,7 @@
 
 Use your TubeHaus instance to search for YouTube videos, channels and playlists in degoog and return them as TubeHaus links, YouTube links or both.
 
-The same repository has two companions: [TubeHaus commands](https://github.com/Lur1fa/degoog-tubehaus/tree/main/plugins/tubehaus-commands) (`!tubehaus` for trending videos and a channel's latest uploads) and [TubeHaus suggestions](https://github.com/Lur1fa/degoog-tubehaus/tree/main/autocomplete/tubehaus-suggestions) (YouTube's search suggestions in degoog's search box).
+The same repository has a companion: [TubeHaus suggestions](https://github.com/Lur1fa/degoog-tubehaus/tree/main/autocomplete/tubehaus-suggestions) (YouTube's search suggestions in degoog's search box). Trending videos and a channel's latest uploads, which the [TubeHaus commands](https://github.com/Lur1fa/degoog-tubehaus/tree/main/plugins/tubehaus-commands) bang command showed, are now part of this engine: see **Trending and channels** under [Usage](#usage).
 
 TubeHaus answers in the Invidious API format, so this engine uses its `/api/v1/search` endpoint. TubeHaus doesn't serve Invidious' classic HTML pages, which is why the Invidious engine (it reads the HTML search page) doesn't work with it.
 
@@ -29,6 +29,18 @@ Add any of these words to a search, anywhere in it, e.g. `!th lofi length:long s
   | `has:subtitles`, `has:location` | Videos with subtitles, or with a location |
 
   `is:` and `has:` words can be combined. A word that isn't on this list (like `type:o`) stays part of the search. Other video engines in the Videos tab get these words as plain text, so use them with `!th`.
+---
+- **Trending and channels**  
+These words show a list instead of a search:
+
+  | Word | Shows |
+  |---|---|
+  | `is:trending` | Trending videos, e.g. `!th is:trending` |
+  | `trending:music` / `trending:gaming` / `trending:news` / `trending:movies` / `trending:sports` | Trending videos of one kind |
+  | `channel:@handle` | A channel's latest uploads, by its handle. The `@` can be left out: `!th channel:mkbhd` |
+  | `channel:<link>` / `channel:<ID>` | A channel's latest uploads, from a YouTube or TubeHaus link to it (`/channel/`, `/@handle`, `/c/` or `/user/`) or its channel ID (`UC...`) |
+
+  Other words and search filters don't change these lists, but `yt:` / `th:` and "Results" still decide the links. Trending follows degoog's region and language. A channel is found by its handle, link or ID only, never by its name: a search for a name may find another channel first. To find a channel's handle, search with `type:channel`. A channel that doesn't exist, or a link to something that isn't a channel, shows no results. Each list is one page.
 ---
 - **What you get**  
   - Videos, channels and playlists, with the channel's picture and a "Channel" or "Playlist" label in place of the length.

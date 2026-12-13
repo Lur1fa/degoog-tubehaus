@@ -1,5 +1,7 @@
 # TubeHaus Commands
 
+> **Deprecated:** use the [TubeHaus Videos engine](https://github.com/Lur1fa/degoog-tubehaus/tree/main/engines/tubehaus-videos#usage) instead: `!th is:trending`, `!th trending:music` and `!th channel:@handle` show the same lists. The engine shares degoog's handling of searches, including its proxy override: this command can't reach an Instance URL like `http://tubehaus:3010` when degoog uses outgoing proxies, because degoog gives bang commands no proxy override. The command keeps working for now and gets no new features.
+
 > **Attention:** Requires a [TubeHaus](https://github.com/biolend83/tubehaus) instance (version 1.6 or newer).
 
 A bang command for degoog: TubeHaus' trending videos, or a channel's latest uploads. The results show in the **Videos** tab like a search, as TubeHaus links, YouTube links or both.

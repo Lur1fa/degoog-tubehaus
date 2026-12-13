@@ -21,7 +21,7 @@ const shorten = (value) => (value.length > TITLE_INPUT_MAX ? `${value.slice(0, T
 
 export default class TubeHausCommand {
   name = "TubeHaus";
-  description = "Trending videos, or a channel's latest uploads, from your TubeHaus instance";
+  description = "Deprecated, use !th is:trending or !th channel:@handle. Trending videos, or a channel's latest uploads, from your TubeHaus instance";
   trigger = "tubehaus";
   aliases = ["tube"];
   searchType = "videos";
