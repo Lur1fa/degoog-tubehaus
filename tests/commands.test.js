@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import Command, { channelRef } from "../plugins/tubehaus-commands/index.js";
+import Command from "../plugins/tubehaus-commands/index.js";
+import { channelRef } from "../lib/tubehaus.js";
 import { channel, fakeTubeHaus, video } from "./helpers.js";
 
 const UCID = "UCuAXFkgsw1L7xaCfnd5JJOw";

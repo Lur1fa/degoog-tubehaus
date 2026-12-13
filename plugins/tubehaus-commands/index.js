@@ -1,7 +1,8 @@
 import {
   CHANNEL_ID_RE,
-  HANDLE_RE,
   RESULTS_FIELD,
+  channelLink,
+  channelRef,
   connectionFields,
   languageCode,
   linkTargets,
@@ -16,50 +17,6 @@ import {
 const TRENDING_KINDS = new Set(["music", "gaming", "news", "movies", "sports"]);
 const TIMEOUT_MS = 10_000;
 const TITLE_INPUT_MAX = 80;
-const SCHEME_RE = /^[a-z][a-z\d+.-]*:\/\//i;
-// A link without https://, e.g. youtube.com/c/Name: a host with a dot, then a path
-const BARE_LINK_RE = /^[\w-]+(?:\.[\w-]+)+(?::\d+)?\//;
-const ANY_HANDLE_RE = /^@[^\s/?#]+$/u;
-
-const asUrl = (value) => {
-  try {
-    return new URL(SCHEME_RE.test(value) ? value : `https://${value}`);
-  } catch {
-    return null;
-  }
-};
-
-// A channel ID or @handle from an ID, a handle or a YouTube / TubeHaus channel link
-export const channelRef = (input) => {
-  const value = text(input).trim();
-  if (CHANNEL_ID_RE.test(value) || HANDLE_RE.test(value)) return value;
-  const url = asUrl(value);
-  if (!url) return null;
-  const [first = "", second = ""] = url.pathname.split("/").filter(Boolean);
-  if (first === "channel" && CHANNEL_ID_RE.test(second)) return second;
-  let handle;
-  try {
-    handle = decodeURIComponent(first);
-  } catch {
-    return null;
-  }
-  return HANDLE_RE.test(handle) ? handle : null;
-};
-
-// For what channelRef can't read: null for a channel's name (searched for), else the YouTube address for TubeHaus'
-// /api/v1/resolveurl of a /c/ or /user/ link or a handle in another script; "" for a link to something else
-export const channelLink = (input) => {
-  const value = text(input).trim();
-  if (ANY_HANDLE_RE.test(value)) return `https://www.youtube.com/@${encodeURIComponent(value.slice(1))}`;
-  if (!SCHEME_RE.test(value) && !BARE_LINK_RE.test(value)) return null;
-  const url = asUrl(value);
-  if (!url || (url.protocol !== "https:" && url.protocol !== "http:")) return "";
-  const [first = "", second = ""] = url.pathname.split("/").filter(Boolean);
-  if ((first === "c" || first === "user") && second) return `https://www.youtube.com/${first}/${second}`;
-  if (/^@./.test(first)) return `https://www.youtube.com/${first}`;
-  return "";
-};
-
 const shorten = (value) => (value.length > TITLE_INPUT_MAX ? `${value.slice(0, TITLE_INPUT_MAX)}…` : value);
 
 export default class TubeHausCommand {
