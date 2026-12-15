@@ -234,8 +234,10 @@ export default class TubeHausEngine {
     if (list?.channel !== undefined && searchText) {
       return this.format(await this.channelSearch(list.channel, searchText, page, context), mode, context, onlyShorts);
     }
-    // A list has one page
-    if (list) return page > 1 ? [] : this.format(await this.list(list, search, context), mode, context, onlyShorts);
+    if (list) {
+      context?.pagination?.({ total: 1 });
+      return page > 1 ? [] : this.format(await this.list(list, search, context), mode, context, onlyShorts);
+    }
     if (!searchText) return [];
 
     const params = new URLSearchParams({

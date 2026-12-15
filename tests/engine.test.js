@@ -269,6 +269,40 @@ describe("is:shorts in a search", () => {
   });
 });
 
+describe("pages", () => {
+  // degoog's pagination()
+  const withPages = () => {
+    const reported = [];
+    return { reported, context: { pagination: (info) => reported.push(info) } };
+  };
+
+  test("trending and a channel's lists tell degoog they have one page, so it offers no Next", async () => {
+    const cases = [
+      ["is:trending", { "/api/v1/trending": [video()] }],
+      ["channel:@somechannel", { "/api/v1/channels/@somechannel/videos": { videos: [video()] } }],
+      ["channel:@somechannel is:live", { "/api/v1/channels/@somechannel/streams": { videos: [video()] } }],
+    ];
+    for (const [query, routes] of cases) {
+      for (const page of [1, 2]) {
+        const { reported, context } = withPages();
+        await list(query, routes, { context, page });
+        expect(reported).toEqual([{ total: 1 }]);
+      }
+    }
+  });
+
+  test("searches, also inside a channel, leave the page count to degoog", async () => {
+    for (const [query, routes] of [
+      ["cats", { "/api/v1/search": [video()] }],
+      ["channel:@somechannel iphone", { "/api/v1/channels/@somechannel/search": [video()] }],
+    ]) {
+      const { reported, context } = withPages();
+      await list(query, routes, { context });
+      expect(reported).toEqual([]);
+    }
+  });
+});
+
 describe("result kinds", () => {
   test("channels and playlists are asked for by default and can be turned off", async () => {
     expect((await search({}, "cats", [])).params.get("type")).toBe("all");
