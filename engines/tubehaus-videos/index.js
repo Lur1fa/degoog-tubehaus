@@ -31,6 +31,7 @@ const FILTER_WORDS = {
     "360": ["features", "360"],
     "3d": ["features", "3d"],
     vr180: ["features", "vr180"],
+    shorts: ["shorts", "only"],
     creativecommons: ["features", "creative_commons"],
   },
   has: { subtitles: ["features", "subtitles"], location: ["features", "location"] },
@@ -38,6 +39,14 @@ const FILTER_WORDS = {
 const FILTER_WORD_RE = /^([a-z]+):(.+)$/;
 const LINK_MODES = { "yt:": "youtube", "th:": "tubehaus" };
 const TRENDING_KINDS = new Set(["music", "gaming", "news", "movies", "sports"]);
+
+// The channel tab shows: is:shorts, is:live or type:playlist, else the uploads
+const channelTab = (search) => {
+  if (search.type === "playlist") return "playlists";
+  if (search.shorts) return "shorts";
+  if (search.features?.split(",").includes("live")) return "streams";
+  return "videos";
+};
 
 // What YouTube did, from TubeHaus' error answer: degoog's status and our own
 const youtubeProblem = (error, httpStatus) => {
@@ -175,23 +184,25 @@ export default class TubeHausEngine {
     return readJson(response, this.name, (message, httpStatus) => this.fail(context, message, httpStatus, "parse_error"));
   }
 
-  format(items, mode, context) {
+  format(items, mode, context, onlyShorts = false) {
     return toResults(items, {
       mode: mode || this.results,
       targets: linkTargets(this),
       sign: context?.signProxyUrl,
       hideShorts: this.hideShorts,
+      onlyShorts,
       name: this.name,
     });
   }
 
-  async list(list, context) {
+  async list(list, search, context) {
     if (list.channel === undefined) {
       return this.get(context, "/api/v1/trending", new URLSearchParams(list.trending ? { type: list.trending } : {}));
     }
     const ref = await this.channelId(list.channel, context);
-    const data = ref && (await this.get(context, `/api/v1/channels/${ref}/videos`, new URLSearchParams(), { missing: null }));
-    return data?.videos ?? null;
+    const tab = channelTab(search);
+    const data = ref && (await this.get(context, `/api/v1/channels/${ref}/${tab}`, new URLSearchParams(), { missing: null }));
+    return (tab === "playlists" ? data?.playlists : data?.videos) ?? null;
   }
 
   async channelSearch(channel, q, page, context) {
@@ -218,11 +229,13 @@ export default class TubeHausEngine {
     if (!this.instanceUrl) return [];
 
     const { text: searchText, mode, search, list } = parseQuery(query);
+    // Trending never has Shorts
+    const onlyShorts = Boolean(search.shorts) && list?.trending === undefined;
     if (list?.channel !== undefined && searchText) {
-      return this.format(await this.channelSearch(list.channel, searchText, page, context), mode, context);
+      return this.format(await this.channelSearch(list.channel, searchText, page, context), mode, context, onlyShorts);
     }
     // A list has one page
-    if (list) return page > 1 ? [] : this.format(await this.list(list, context), mode, context);
+    if (list) return page > 1 ? [] : this.format(await this.list(list, search, context), mode, context, onlyShorts);
     if (!searchText) return [];
 
     const params = new URLSearchParams({
@@ -237,6 +250,6 @@ export default class TubeHausEngine {
     const date = lookup(TIME_RANGE_MAP, timeFilter);
     if (date) params.set("date", date);
 
-    return this.format(await this.get(context, "/api/v1/search", params), mode, context);
+    return this.format(await this.get(context, "/api/v1/search", params), mode, context, onlyShorts);
   }
 }

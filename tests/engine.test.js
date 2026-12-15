@@ -211,6 +211,64 @@ describe("search inside a channel", () => {
   });
 });
 
+describe("a channel's Shorts, live streams and playlists", () => {
+  const UCID = "UCuAXFkgsw1L7xaCfnd5JJOw";
+
+  test("is:shorts, is:live and type:playlist pick the channel's tab", async () => {
+    const cases = [
+      ["channel:@somechannel is:shorts", "shorts", { videos: [video({ videoId: "sssssssssss", short: true })] }, "https://www.youtube.com/shorts/sssssssssss"],
+      ["channel:@somechannel is:live", "streams", { videos: [video({ isUpcoming: true, lengthSeconds: 0 })] }, "https://www.youtube.com/watch?v=dQw4w9WgXcQ"],
+      ["type:playlist channel:@somechannel", "playlists", { playlists: [playlist()] }, "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf"],
+    ];
+    for (const [query, tab, answer, url] of cases) {
+      const path = `/api/v1/channels/@somechannel/${tab}`;
+      const { results, calls } = await list(`yt: ${query}`, { [path]: answer });
+      expect(calls.map((c) => c.path)).toEqual([path]);
+      expect(results.map((r) => r.url)).toEqual([url]);
+    }
+  });
+
+  test("a link is resolved first, as for the uploads", async () => {
+    const { calls } = await list("channel:youtube.com/c/SomeName is:shorts", {
+      "/api/v1/resolveurl": { ucid: UCID },
+      [`/api/v1/channels/${UCID}/shorts`]: { videos: [] },
+    });
+    expect(calls.map((c) => c.path)).toEqual(["/api/v1/resolveurl", `/api/v1/channels/${UCID}/shorts`]);
+  });
+
+  test("a channel's Shorts show even with Hide Shorts on", async () => {
+    const { results } = await list("channel:@somechannel is:shorts", {
+      "/api/v1/channels/@somechannel/shorts": { videos: [video({ short: true })] },
+    }, { settings: { hideShorts: "true" } });
+    expect(results).toHaveLength(1);
+  });
+
+  test("no such channel: no results, not an error", async () => {
+    const sentinel = (response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    };
+    const missing = Response.json({ error: "Couldn't find that page" }, { status: 404 });
+    const { results } = await list("channel:@nobodyhere type:playlist", { "/api/v1/channels/@nobodyhere/playlists": missing }, { context: { sentinel } });
+    expect(results).toEqual([]);
+  });
+});
+
+describe("is:shorts in a search", () => {
+  const items = [video(), video({ videoId: "sssssssssss", short: true })];
+
+  test("keeps only the Shorts, and isn't sent as search text", async () => {
+    const { results, params } = await search({}, "lofi is:shorts", items);
+    expect(params.get("q")).toBe("lofi");
+    expect(params.has("features")).toBe(false);
+    expect(results.map((r) => r.url)).toEqual(["https://tube.example.com/watch?v=sssssssssss"]);
+  });
+
+  test("wins over Hide Shorts", async () => {
+    const { results } = await search({ hideShorts: "true" }, "lofi is:shorts", items);
+    expect(results.map((r) => r.url)).toEqual(["https://tube.example.com/watch?v=sssssssssss"]);
+  });
+});
+
 describe("result kinds", () => {
   test("channels and playlists are asked for by default and can be turned off", async () => {
     expect((await search({}, "cats", [])).params.get("type")).toBe("all");

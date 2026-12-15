@@ -319,14 +319,16 @@ const playlistEntry = (item, targets) => {
 const ENTRY_BUILDERS = { video: videoEntry, channel: channelEntry, playlist: playlistEntry };
 
 // TubeHaus API items (videos, channels, playlists) -> degoog results, one per link with mode "both"
-export const toResults = (items, { mode, targets, sign, hideShorts = false, name = "TubeHaus", now = Date.now() }) => {
+// onlyShorts: only Shorts, even with hideShorts
+export const toResults = (items, { mode, targets, sign, hideShorts = false, onlyShorts = false, name = "TubeHaus", now = Date.now() }) => {
   const results = [];
   if (!Array.isArray(items)) return results;
 
   for (const item of items) {
     if (!item || typeof item !== "object") continue;
+    if (onlyShorts && item.short !== true) continue;
     const build = lookup(ENTRY_BUILDERS, item.type);
-    const entry = build?.(item, targets, { hideShorts, now });
+    const entry = build?.(item, targets, { hideShorts: hideShorts && !onlyShorts, now });
     if (!entry) continue;
 
     const { links, owner, thumbnail, ...base } = entry;

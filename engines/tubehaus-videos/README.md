@@ -27,6 +27,7 @@ Add any of these words to a search, anywhere in it, e.g. `!th lofi length:long s
   | `type:video` / `type:channel` / `type:playlist` / `type:all` | One kind of result only, or all of them |
   | `is:live`, `is:hd`, `is:4k`, `is:hdr`, `is:360`, `is:3d`, `is:vr180`, `is:creativecommons` | Videos that are live now, in HD, 4K, HDR, 360°, 3D or VR180, or under a Creative Commons license |
   | `has:subtitles`, `has:location` | Videos with subtitles, or with a location |
+  | `is:shorts` | Only YouTube Shorts, even with "Hide Shorts" on |
 
   `is:` and `has:` words can be combined. A word that isn't on this list (like `type:o`) stays part of the search. Other video engines in the Videos tab get these words as plain text, so use them with `!th`.
 ---
@@ -39,9 +40,12 @@ These words show a list instead of a normal search:
   | `trending:music` / `trending:gaming` / `trending:news` / `trending:movies` / `trending:sports` | Trending videos of one kind |
   | `channel:@handle` | A channel's latest uploads, by its handle. The `@` can be left out: `!th channel:mkbhd` |
   | `channel:<link>` / `channel:<ID>` | A channel's latest uploads, from a YouTube or TubeHaus link to it (`/channel/`, `/@handle`, `/c/` or `/user/`) or its channel ID (`UC...`) |
+  | `channel:@handle is:shorts` | The channel's Shorts |
+  | `channel:@handle is:live` | The channel's live streams: live now, upcoming and past |
+  | `channel:@handle type:playlist` | The channel's playlists |
   | `channel:@handle <words>` | That channel's videos that match the words, e.g. `!th channel:@mkbhd iphone review`. Works with every form of `channel:` above |
 
-  With `is:trending` and `trending:`, other words in the search are ignored; with `channel:`, they search that channel. Search filters like `length:long` don't apply to any of these, but `yt:` / `th:` and "Results" still decide the links. Trending follows degoog's region and language. A channel is found by its handle, link or ID only, never by its name. To find a channel's handle, search with `type:channel`. A channel that doesn't exist, or a link to something that isn't a channel, shows no results. The trending list and a channel's uploads are one page each; a search inside a channel has more pages.
+  With `is:trending` and `trending:`, other words in the search are ignored; with `channel:`, they search that channel (`is:shorts` then keeps only the Shorts it finds). Other search filters like `length:long` don't apply to these lists, but `yt:` / `th:` and "Results" still decide the links. Trending follows degoog's region and language. A channel is found by its handle, link or ID only, never by its name. To find a channel's handle, search with `type:channel`. A channel that doesn't exist, or a link to something that isn't a channel, shows no results. Trending and a channel's uploads, Shorts, live streams and playlists are one page each; a search inside a channel has more pages.
 ---
 - **What you get**  
   - Videos, channels and playlists, with the channel's picture and a "Channel" or "Playlist" label in place of the length.
