@@ -178,6 +178,13 @@ export default class TubeHausEngine {
     return data?.videos ?? null;
   }
 
+  async channelSearch(channel, q, page, context) {
+    const ref = await this.channelId(channel, context);
+    if (!ref) return null;
+    const params = new URLSearchParams({ q, page: String(page) });
+    return this.get(context, `/api/v1/channels/${ref}/search`, params, { missing: null });
+  }
+
   // A channel ID or @handle from a handle (its @ can be left out), an ID or a link, resolved exactly: never searched for
   async channelId(value, context) {
     const isHandle = channelRef(value) === null && channelLink(value) === null;
@@ -195,6 +202,9 @@ export default class TubeHausEngine {
     if (!this.instanceUrl) return [];
 
     const { text: searchText, mode, search, list } = parseQuery(query);
+    if (list?.channel !== undefined && searchText) {
+      return this.format(await this.channelSearch(list.channel, searchText, page, context), mode, context);
+    }
     // A list has one page
     if (list) return page > 1 ? [] : this.format(await this.list(list, context), mode, context);
     if (!searchText) return [];

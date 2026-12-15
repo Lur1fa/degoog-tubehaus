@@ -8,7 +8,7 @@
       "path": "engines/tubehaus-videos",
       "name": "TubeHaus Videos",
       "description": "Use a TubeHaus instance to search for YouTube videos, channels and playlists in degoog, or show trending videos and a channel's latest uploads, as TubeHaus links, YouTube links or both.",
-      "version": "1.3.0"
+      "version": "1.4.0"
     }
   ],
   "plugins": [

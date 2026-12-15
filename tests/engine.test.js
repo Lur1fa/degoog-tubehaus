@@ -174,6 +174,43 @@ describe("a channel's latest uploads", () => {
   });
 });
 
+describe("search inside a channel", () => {
+  const UCID = "UCuAXFkgsw1L7xaCfnd5JJOw";
+  const found = [video({ author: "Some Channel" })];
+
+  test("channel: with other words searches that channel's videos for them", async () => {
+    const { results, calls } = await list("channel:@somechannel iphone review", { "/api/v1/channels/@somechannel/search": found });
+    expect(calls.map((c) => c.path)).toEqual(["/api/v1/channels/@somechannel/search"]);
+    expect(calls[0].params.get("q")).toBe("iphone review");
+    expect(calls[0].params.get("page")).toBe("1");
+    expect(results.map((r) => r.url)).toEqual(["https://tube.example.com/watch?v=dQw4w9WgXcQ"]);
+  });
+
+  test("has more pages, unlike a channel's uploads", async () => {
+    const { results, calls } = await list("channel:@somechannel iphone", { "/api/v1/channels/@somechannel/search": found }, { page: 3 });
+    expect(calls[0].params.get("page")).toBe("3");
+    expect(results).toHaveLength(1);
+  });
+
+  test("a link is resolved first, as for the uploads", async () => {
+    const { calls } = await list("iphone channel:https://www.youtube.com/c/SomeName", {
+      "/api/v1/resolveurl": { ucid: UCID },
+      [`/api/v1/channels/${UCID}/search`]: found,
+    });
+    expect(calls.map((c) => c.path)).toEqual(["/api/v1/resolveurl", `/api/v1/channels/${UCID}/search`]);
+    expect(calls[1].params.get("q")).toBe("iphone");
+  });
+
+  test("no such channel: no results, not an error", async () => {
+    const sentinel = (response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    };
+    const missing = Response.json({ error: "Couldn't find that page" }, { status: 404 });
+    const { results } = await list("channel:@nobodyhere iphone", { "/api/v1/channels/@nobodyhere/search": missing }, { context: { sentinel } });
+    expect(results).toEqual([]);
+  });
+});
+
 describe("result kinds", () => {
   test("channels and playlists are asked for by default and can be turned off", async () => {
     expect((await search({}, "cats", [])).params.get("type")).toBe("all");

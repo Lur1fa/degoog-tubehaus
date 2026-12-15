@@ -31,7 +31,7 @@ Add any of these words to a search, anywhere in it, e.g. `!th lofi length:long s
   `is:` and `has:` words can be combined. A word that isn't on this list (like `type:o`) stays part of the search. Other video engines in the Videos tab get these words as plain text, so use them with `!th`.
 ---
 - **Trending and channels**  
-These words show a list instead of a search:
+These words show a list instead of a normal search:
 
   | Word | Shows |
   |---|---|
@@ -39,8 +39,9 @@ These words show a list instead of a search:
   | `trending:music` / `trending:gaming` / `trending:news` / `trending:movies` / `trending:sports` | Trending videos of one kind |
   | `channel:@handle` | A channel's latest uploads, by its handle. The `@` can be left out: `!th channel:mkbhd` |
   | `channel:<link>` / `channel:<ID>` | A channel's latest uploads, from a YouTube or TubeHaus link to it (`/channel/`, `/@handle`, `/c/` or `/user/`) or its channel ID (`UC...`) |
+  | `channel:@handle <words>` | That channel's videos that match the words, e.g. `!th channel:@mkbhd iphone review`. Works with every form of `channel:` above |
 
-  Other words and search filters don't change these lists, but `yt:` / `th:` and "Results" still decide the links. Trending follows degoog's region and language. A channel is found by its handle, link or ID only, never by its name: a search for a name may find another channel first. To find a channel's handle, search with `type:channel`. A channel that doesn't exist, or a link to something that isn't a channel, shows no results. Each list is one page.
+  With `is:trending` and `trending:`, other words in the search are ignored; with `channel:`, they search that channel. Search filters like `length:long` don't apply to any of these, but `yt:` / `th:` and "Results" still decide the links. Trending follows degoog's region and language. A channel is found by its handle, link or ID only, never by its name. To find a channel's handle, search with `type:channel`. A channel that doesn't exist, or a link to something that isn't a channel, shows no results. The trending list and a channel's uploads are one page each; a search inside a channel has more pages.
 ---
 - **What you get**  
   - Videos, channels and playlists, with the channel's picture and a "Channel" or "Playlist" label in place of the length.
