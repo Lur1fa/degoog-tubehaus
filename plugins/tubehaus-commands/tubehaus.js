@@ -264,7 +264,7 @@ const videoEntry = (item, targets, opts) => {
   if (text(item.section)) return null;
   if (opts.hideShorts && item.short === true) return null;
 
-  const duration = item.liveNow === true ? "LIVE" : formatDuration(item.lengthSeconds);
+  const duration = item.liveNow === true ? "LIVE" : item.isUpcoming === true ? "Upcoming" : formatDuration(item.lengthSeconds);
   const publishedAt = recentDay(item.published, opts.now);
   return {
     title: text(item.title).trim() || videoId,
@@ -275,7 +275,7 @@ const videoEntry = (item, targets, opts) => {
     owner: text(item.author).trim(),
     links: {
       tubehaus: `${targets.linkBase}/watch?v=${videoId}`,
-      youtube: `https://www.youtube.com/watch?v=${videoId}`,
+      youtube: item.short === true ? `https://www.youtube.com/shorts/${videoId}` : `https://www.youtube.com/watch?v=${videoId}`,
     },
   };
 };

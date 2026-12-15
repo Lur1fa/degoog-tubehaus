@@ -46,7 +46,9 @@ These words show a list instead of a normal search:
 - **What you get**  
   - Videos, channels and playlists, with the channel's picture and a "Channel" or "Playlist" label in place of the length.
   - Videos from the last week have their upload date. Older ones don't: YouTube only says "2 years ago", which could be any day of a whole year.
-  - Videos from YouTube's own suggestion rows ("People also watched", ...) are left out, because they aren't results for your search. TubeHaus marks those rows.
+  - Videos from YouTube's own suggestion rows ("People also watched", ...) are left out, because they aren't results for your search.
+  - Live streams say "LIVE" and upcoming streams and premieres "Upcoming" in place of the length, with YouTube's "N watching" or "Scheduled for ..." next to them.
+  - YouTube links to Shorts open YouTube's Shorts player.
 ---
 
 ## Configuration

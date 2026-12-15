@@ -39,6 +39,20 @@ const FILTER_WORD_RE = /^([a-z]+):(.+)$/;
 const LINK_MODES = { "yt:": "youtube", "th:": "tubehaus" };
 const TRENDING_KINDS = new Set(["music", "gaming", "news", "movies", "sports"]);
 
+// What YouTube did, from TubeHaus' error answer: degoog's status and our own
+const youtubeProblem = (error, httpStatus) => {
+  const code = Number(/^YouTube answered (\d{3})$/.exec(error)?.[1]);
+  if (code === 429 || error === "YouTube is busy") {
+    return { status: "rate_limited", httpStatus: code || httpStatus, says: "YouTube is limiting the TubeHaus server, try again later" };
+  }
+  if (code === 403) return { status: "blocked", httpStatus: code, says: "YouTube refused the TubeHaus server" };
+  if (error.startsWith("No connection to YouTube")) return { status: "network", httpStatus, says: "the TubeHaus server can't reach YouTube" };
+  if (error === "YouTube sent something that isn't JSON") {
+    return { status: "parse_error", httpStatus, says: "YouTube sent the TubeHaus server something that isn't JSON" };
+  }
+  return null;
+};
+
 // Splits the filter words and the yt: / th: prefixes off a query; unknown words stay in the search text
 // list: a list to show instead of searching (is:trending, trending:music, channel:@handle)
 export const parseQuery = (query) => {
@@ -149,10 +163,12 @@ export default class TubeHausEngine {
       showTarget: false,
     });
 
-    if (missing !== undefined && response.status === 404) {
-      // Another server's 404 (a wrong Instance URL) is still a problem
-      const body = await readJson(response, this.name).catch(() => null);
-      if (typeof body?.error === "string") return missing;
+    if (!response.ok) {
+      // TubeHaus' own errors are JSON; another server's (a wrong Instance URL) aren't
+      const error = text((await readJson(response, this.name).catch(() => null))?.error);
+      if (error && missing !== undefined && response.status === 404) return missing;
+      const problem = error && youtubeProblem(error, response.status);
+      if (problem) throw this.fail(context, `${this.name}: ${problem.says}.`, problem.httpStatus, problem.status);
     }
     context?.sentinel?.(response, this.name);
     if (!response.ok) return null;

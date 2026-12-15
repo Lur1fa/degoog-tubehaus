@@ -230,6 +230,23 @@ describe("result kinds", () => {
     }]);
   });
 
+  test("a Short opens in YouTube's Shorts player; TubeHaus keeps its own link", async () => {
+    const { results } = await search({ results: "both" }, "cats", [video({ videoId: "sssssssssss", short: true })]);
+    expect(results.map((r) => r.url)).toEqual([
+      "https://tube.example.com/watch?v=sssssssssss",
+      "https://www.youtube.com/shorts/sssssssssss",
+    ]);
+  });
+
+  test("live now and upcoming videos say so in place of the length", async () => {
+    const { results } = await search({}, "cats", [
+      video({ videoId: "lllllllllll", liveNow: true, lengthSeconds: 0 }),
+      video({ videoId: "uuuuuuuuuuu", isUpcoming: true, lengthSeconds: 0, publishedText: "Scheduled for 12/20/26, 8:00 PM" }),
+    ]);
+    expect(results.map((r) => r.duration)).toEqual(["LIVE", "Upcoming"]);
+    expect(results[1].snippet).toContain("Scheduled for 12/20/26, 8:00 PM");
+  });
+
   test("a channel", async () => {
     const { results } = await search({}, "cats", [channel()]);
     expect(results).toEqual([{
@@ -360,6 +377,38 @@ describe("security", () => {
       const th = fakeTubeHaus({ "/api/v1/search": [video()] });
       await expect(engineWith(settings).executeSearch("cats", 1, undefined, { fetch: th.fetch })).rejects.toThrow(/Instance URL|Public URL/);
       expect(th.calls).toHaveLength(0);
+    }
+  });
+
+  test("TubeHaus' errors about YouTube get degoog's matching status", async () => {
+    const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
+    const sentinel = () => {
+      throw new Error("generic");
+    };
+    const cases = [
+      ["YouTube answered 429", { status: "rate_limited", httpStatus: 429 }, "limiting"],
+      ["YouTube is busy", { status: "rate_limited", httpStatus: 502 }, "limiting"],
+      ["YouTube answered 403", { status: "blocked", httpStatus: 403 }, "refused"],
+      ["No connection to YouTube (ProxyError('proxy.internal:8080'))", { status: "network", httpStatus: 502 }, "can't reach YouTube"],
+      ["YouTube sent something that isn't JSON", { status: "parse_error", httpStatus: 502 }, "isn't JSON"],
+    ];
+    for (const [error, expected, says] of cases) {
+      const th = fakeTubeHaus({ "/api/v1/search": Response.json({ error }, { status: 502 }) });
+      const err = await engineWith().executeSearch("cats", 1, undefined, { fetch: th.fetch, engineError, sentinel }).catch((e) => e);
+      expect(err).toMatchObject(expected);
+      expect(err.message).toContain(says);
+      // degoog shows engine errors to everyone: TubeHaus' details stay out
+      expect(err.message).not.toContain("proxy.internal");
+    }
+  });
+
+  test("other failures still go through degoog's own check", async () => {
+    const sentinel = (response) => {
+      throw new Error(`generic ${response.status}`);
+    };
+    for (const answer of [Response.json({ error: "Something went wrong asking YouTube" }, { status: 500 }), new Response("Bad Gateway", { status: 502 })]) {
+      const th = fakeTubeHaus({ "/api/v1/search": answer });
+      await expect(engineWith().executeSearch("cats", 1, undefined, { fetch: th.fetch, sentinel })).rejects.toThrow("generic");
     }
   });
 
