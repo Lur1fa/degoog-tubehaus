@@ -58,6 +58,15 @@ describe("filter words", () => {
     expect(Object.fromEntries(params)).toMatchObject({ date: "week", hl: "de", region: "AT" });
   });
 
+  test("each of degoog's time filters is one TubeHaus knows", async () => {
+    const date = async (timeFilter) => (await search({}, "cats", [], { timeFilter })).params.get("date");
+    expect(await date("hour")).toBe("hour");
+    expect(await date("day")).toBe("today");
+    expect(await date("month")).toBe("month");
+    expect(await date("year")).toBe("year");
+    expect(await date("any")).toBeNull();
+  });
+
   test("every language degoog has goes to TubeHaus, which ignores Accept-Language", async () => {
     const hl = async (lang) => (await search({}, "cats", [], { lang })).params.get("hl");
     expect(await hl("ko")).toBe("ko");
@@ -156,6 +165,14 @@ describe("a channel's latest uploads", () => {
     const watch = await list("channel:https://www.youtube.com/watch?v=dQw4w9WgXcQ", {});
     expect(watch.results).toEqual([]);
     expect(watch.calls).toHaveLength(0);
+  });
+
+  test("a resolved ID that isn't a channel's never goes into a path", async () => {
+    for (const ucid of ["UC/../../x", "@somechannel", null, 5]) {
+      const { results, calls } = await list("channel:youtube.com/c/SomeName", { "/api/v1/resolveurl": { ucid } });
+      expect(calls.map((c) => c.path)).toEqual(["/api/v1/resolveurl"]);
+      expect(results).toEqual([]);
+    }
   });
 
   test("TubeHaus failing, or another server's 404, is still an error", async () => {
@@ -289,6 +306,11 @@ describe("pages", () => {
         expect(reported).toEqual([{ total: 1 }]);
       }
     }
+  });
+
+  test("a search asks for the page degoog wants", async () => {
+    const { calls } = await list("cats", { "/api/v1/search": [video()] }, { page: 3 });
+    expect(calls[0].params.get("page")).toBe("3");
   });
 
   test("searches, also inside a channel, leave the page count to degoog", async () => {
@@ -436,6 +458,16 @@ describe("pictures and links never show a separate Instance URL", () => {
   });
 });
 
+describe("pictures with a login", () => {
+  test("come from YouTube's servers: degoog's image proxy can't log in to TubeHaus", async () => {
+    const { results } = await search({ username: "me", password: "pw" }, "cats", [video(), channel()]);
+    expect(results.map((r) => r.thumbnail)).toEqual([
+      "https://i.ytimg.com/vi/dQw4w9WgXcQ/mqdefault.jpg",
+      "https://yt3.ggpht.com/abc=s176-c-k",
+    ]);
+  });
+});
+
 describe("security", () => {
   test("no login over plain HTTP: refused before any request", async () => {
     const th = fakeTubeHaus({ "/api/v1/search": [] });
@@ -555,13 +587,15 @@ describe("security", () => {
   });
 
   test("a redirect fails the search; degoog shows engine errors to everyone, so not where it goes", async () => {
-    const th = fakeTubeHaus({
-      "/api/v1/search": new Response(null, { status: 302, headers: { location: "https://login.example.com/x" } }),
-    });
     const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
-    const err = await engineWith().executeSearch("cats", 1, undefined, { fetch: th.fetch, engineError }).catch((e) => e);
-    expect(err).toMatchObject({ status: "blocked", httpStatus: 302 });
-    expect(err.message).toContain("redirects");
-    expect(err.message).not.toContain("login.example.com");
+    for (const status of [301, 302, 303, 307, 308]) {
+      const th = fakeTubeHaus({
+        "/api/v1/search": new Response(null, { status, headers: { location: "https://login.example.com/x" } }),
+      });
+      const err = await engineWith().executeSearch("cats", 1, undefined, { fetch: th.fetch, engineError }).catch((e) => e);
+      expect(err).toMatchObject({ status: "blocked", httpStatus: status });
+      expect(err.message).toContain("redirects");
+      expect(err.message).not.toContain("login.example.com");
+    }
   });
 });
