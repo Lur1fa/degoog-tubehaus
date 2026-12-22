@@ -7,3 +7,4 @@ for dir in engines/tubehaus-videos plugins/tubehaus-commands autocomplete/tubeha
   cp lib/tubehaus.js "$dir/tubehaus.js"
 done
 echo "lib/tubehaus.js copied to every extension folder"
+echo "Bump the version in package.json of each extension whose behavior changed: degoog offers updates by version only"
