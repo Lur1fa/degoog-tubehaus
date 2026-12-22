@@ -9,7 +9,7 @@ Unofficial [degoog](https://github.com/degoog-org/degoog) extensions for [TubeHa
 **Install:** in degoog, open **Settings > Store > Add repository**, enter `https://github.com/Lur1fa/degoog-tubehaus` and install the ones you want. Each one asks for your TubeHaus address in its own settings. The engine's README explains the setup.
 
 ## Development
-degoog installs each extension folder on its own, so code they share lives in `lib/tubehaus.js` and each folder keeps a copy. After changing it, run `scripts/sync-lib.sh`. Tests run with [Bun](https://bun.sh): `bun test`.
+degoog installs each extension folder on its own, so code they share lives in `lib/tubehaus.js` and each folder keeps a copy. After changing it, run `scripts/sync-lib.sh`. Tests run with [Bun](https://bun.sh): `bun test`. GitHub also runs them on every push to `main` and every pull request.
 
 ## License
 - The repository icon (`assets/home-search.svg`) is `home-search` from [Tabler Icons](https://tabler.io/icons), licensed under [MIT](https://github.com/tabler/tabler-icons/blob/main/LICENSE).
