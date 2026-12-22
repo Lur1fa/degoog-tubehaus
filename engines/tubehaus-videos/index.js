@@ -153,8 +153,8 @@ export default class TubeHausEngine {
     this.hideShorts = toggle(settings.hideShorts, false);
   }
 
-  fail(context, message, httpStatus, status = "blocked") {
-    return context?.engineError?.(status, message, { httpStatus, engine: this.name }) ?? new Error(message);
+  fail(context, message, httpStatus, status = "blocked", cause) {
+    return context?.engineError?.(status, message, { httpStatus, engine: this.name, cause }) ?? new Error(message, { cause });
   }
 
   // A TubeHaus API answer, null if there's none; missing: the answer when TubeHaus says there's no such thing
@@ -165,8 +165,13 @@ export default class TubeHausEngine {
       params.set("region", context.region.toUpperCase());
     }
 
+    const send = context?.fetch ?? fetch;
     const response = await tubehausGet(this, path, params, {
-      fetch: context?.fetch ?? fetch,
+      // The reason can name the Instance URL's host and degoog shows engine errors to everyone; its log prints the cause
+      fetch: (url, init) =>
+        send(url, init).catch((cause) => {
+          throw this.fail(context, `${this.name}: degoog can't reach the Instance URL. The reason is in degoog's log.`, undefined, "network", cause);
+        }),
       acceptLanguage: context?.buildAcceptLanguage?.() || "en-US,en;q=0.9",
       fail: (message, httpStatus) => this.fail(context, message, httpStatus),
       showTarget: false,

@@ -107,3 +107,4 @@ If the engine can't log in to your instance, let degoog reach the TubeHaus serve
 ## Security notes
 - **Everyone who can search on your degoog can use this engine.** With Username / Password set, their searches run with your login. That gives them TubeHaus' video search only, not your libraries or history.
 - **Outgoing proxies.** If degoog sends engine requests through proxies (**Server settings > Proxy**), the searches to your TubeHaus instance go through them too. To connect directly, turn on **Override proxies** in this engine's advanced settings and leave **Proxy override list** empty.
+- **If degoog can't reach TubeHaus,** the search page only says so. The reason, which can contain the Instance URL's host, is in degoog's log.

@@ -504,6 +504,24 @@ describe("security", () => {
     }
   });
 
+  test("a failed connection doesn't show visitors the Instance URL's host; the reason is kept for degoog's log", async () => {
+    const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
+    for (const reason of ["getaddrinfo ENOTFOUND tubehaus", "Outgoing host not allowed: tubehaus", "curl: (6) Could not resolve host: tubehaus"]) {
+      const cause = new Error(reason);
+      const fetch = async () => {
+        throw cause;
+      };
+      const engine = engineWith({ instanceUrl: "http://tubehaus:3010", publicUrl: "https://tube.example.com" });
+      for (const context of [{ fetch, engineError }, { fetch }]) {
+        const err = await engine.executeSearch("cats", 1, undefined, context).catch((e) => e);
+        expect(err.message).toContain("can't reach the Instance URL");
+        expect(err.message).not.toContain("tubehaus");
+        expect(err.cause).toBe(cause);
+        if (context.engineError) expect(err.status).toBe("network");
+      }
+    }
+  });
+
   test("a web page instead of JSON, like a login page, says so", async () => {
     const th = fakeTubeHaus({ "/api/v1/search": new Response("<!doctype html><title>Sign in</title>", { headers: { "content-type": "text/html" } }) });
     const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
