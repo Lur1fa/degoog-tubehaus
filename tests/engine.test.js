@@ -522,6 +522,24 @@ describe("security", () => {
     }
   });
 
+  test("JSON that isn't a TubeHaus list is an error, not an empty search", async () => {
+    const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });
+    const cases = [
+      ["cats", "/api/v1/search"],
+      ["is:trending", "/api/v1/trending"],
+      ["channel:@somechannel", "/api/v1/channels/@somechannel/videos"],
+      ["channel:@somechannel type:playlist", "/api/v1/channels/@somechannel/playlists"],
+      ["channel:@somechannel iphone", "/api/v1/channels/@somechannel/search"],
+    ];
+    for (const [query, path] of cases) {
+      for (const answer of [{ error: "x" }, { items: [video()] }, null, "x"]) {
+        const err = await list(query, { [path]: () => Response.json(answer) }, { context: { engineError } }).catch((e) => e);
+        expect(err).toMatchObject({ status: "parse_error" });
+        expect(err.message).toContain("isn't a TubeHaus answer");
+      }
+    }
+  });
+
   test("a web page instead of JSON, like a login page, says so", async () => {
     const th = fakeTubeHaus({ "/api/v1/search": new Response("<!doctype html><title>Sign in</title>", { headers: { "content-type": "text/html" } }) });
     const engineError = (status, message, opts) => Object.assign(new Error(message), { status, ...opts });

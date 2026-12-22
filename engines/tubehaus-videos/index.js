@@ -186,10 +186,18 @@ export default class TubeHausEngine {
     }
     context?.sentinel?.(response, this.name);
     if (!response.ok) return null;
-    return readJson(response, this.name, (message, httpStatus) => this.fail(context, message, httpStatus, "parse_error"));
+    const data = await readJson(response, this.name, (message, httpStatus) => this.fail(context, message, httpStatus, "parse_error"));
+    if (data === null) throw this.wrongAnswer(context);
+    return data;
   }
 
+  wrongAnswer(context) {
+    return this.fail(context, `${this.name}: the Instance URL answered with JSON that isn't a TubeHaus answer.`, undefined, "parse_error");
+  }
+
+  // items: null if there's nothing to show, like a channel that doesn't exist
   format(items, mode, context, onlyShorts = false) {
+    if (items !== null && !Array.isArray(items)) throw this.wrongAnswer(context);
     return toResults(items, {
       mode: mode || this.results,
       targets: linkTargets(this),
@@ -207,7 +215,7 @@ export default class TubeHausEngine {
     const ref = await this.channelId(list.channel, context);
     const tab = channelTab(search);
     const data = ref && (await this.get(context, `/api/v1/channels/${ref}/${tab}`, new URLSearchParams(), { missing: null }));
-    return (tab === "playlists" ? data?.playlists : data?.videos) ?? null;
+    return data && (tab === "playlists" ? data.playlists : data.videos);
   }
 
   async channelSearch(channel, q, page, context) {
